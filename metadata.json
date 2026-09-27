@@ -1,0 +1,6 @@
+{
+  "name": "Khabar & Qalam - Novelist Studio",
+  "description": "Professional bilingual novel writing studio for English and Farsi with outlining, character tracking, research cards, smart lookups, Google Drive sync, and multi-format export (PDF, Word DOCX, EPUB, Kindle).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
