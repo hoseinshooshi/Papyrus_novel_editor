@@ -21,6 +21,8 @@ import { QuickBrowserModal } from './components/QuickBrowserModal';
 import { DefinitionPopup } from './components/DefinitionPopup';
 import { CharacterSynopsisPopup } from './components/CharacterSynopsisPopup';
 
+import { PapyrusLogo, LogoMotion } from './components/PapyrusLogo';
+
 // Icons
 import {
   Feather,
@@ -49,7 +51,10 @@ export default function App() {
   // Authentication & Google Drive token state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
-  const [syncStatus, setSyncStatus] = useState<string>('Saved locally');
+  const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
+  const [syncMotion, setSyncMotion] = useState<LogoMotion>('none');
+  const [isHeaderLogoHovered, setIsHeaderLogoHovered] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   // Novel Data State (local storage + Firestore sync)
   const [novel, setNovel] = useState<NovelProject>(() => {
@@ -141,8 +146,12 @@ export default function App() {
 
   // Save to LocalStorage whenever novel changes
   useEffect(() => {
-    localStorage.setItem('khabar_qalam_novel_v2', JSON.stringify(novel));
-    setSyncStatus('Saved locally');
+    localStorage.setItem('papyrus_novel_v3', JSON.stringify(novel));
+    setSyncStatus('Draft saved');
+    setSyncMotion('saved');
+    const saveResetTimer = setTimeout(() => {
+      setSyncMotion('none');
+    }, 1800);
 
     // Inject any custom base64 fonts
     (novel.customFonts || []).forEach(f => {
@@ -163,24 +172,43 @@ export default function App() {
           `;
           document.head.appendChild(styleTag);
         }
+
+        if ('FontFace' in window) {
+          try {
+            const fontFace = new FontFace(familyName, `url(${f.fileData})`);
+            fontFace.load().then(loaded => document.fonts.add(loaded)).catch(() => {});
+          } catch {
+            // style tag fallback already appended
+          }
+        }
       }
     });
 
     if (currentUser) {
+      setSyncMotion('loading');
+      setSyncStatus('Syncing to Cloud...');
       const timer = setTimeout(async () => {
         try {
-          setSyncStatus('Syncing to Cloud...');
           const docRef = doc(db, 'novels', currentUser.uid);
           await setDoc(docRef, { ...novel, userId: currentUser.uid, updatedAt: new Date().toISOString() });
           setSyncStatus('Cloud Synced');
+          setSyncMotion('saved');
+          setTimeout(() => setSyncMotion('none'), 2500);
         } catch (err) {
           console.error('Firestore save error:', err);
           setSyncStatus('Local only (Cloud error)');
+          setSyncMotion('error');
+          setTimeout(() => setSyncMotion('none'), 3000);
         }
       }, 1500);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(saveResetTimer);
+      };
     }
+
+    return () => clearTimeout(saveResetTimer);
   }, [novel, currentUser]);
 
   // Sign In with Google
@@ -260,23 +288,51 @@ export default function App() {
 
   // Export handlers
   const handleExportDocx = async () => {
-    const blob = await exportToDocx(novel);
-    downloadBlob(blob, `${novel.title.replace(/\s+/g, '_')}.docx`);
+    try {
+      showToast(novel.language === 'fa' ? 'در حال آماده‌سازی فایل Word (.docx)...' : 'Compiling Word (.docx) manuscript...', 'info');
+      const blob = await exportToDocx(novel);
+      const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
+      downloadBlob(blob, `${safeTitle}.docx`);
+      showToast(novel.language === 'fa' ? 'فایل Word (.docx) با موفقیت دانلود شد' : 'Word (.docx) downloaded successfully', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Error exporting to Word', 'error');
+    }
   };
 
   const handleExportPdf = async () => {
-    const blob = await exportToPdf(novel);
-    downloadBlob(blob, `${novel.title.replace(/\s+/g, '_')}.pdf`);
+    try {
+      showToast(novel.language === 'fa' ? 'در حال صفحه‌بندی کتاب و تولید PDF...' : 'Typesetting book layout & generating PDF...', 'info');
+      const blob = await exportToPdf(novel);
+      const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
+      downloadBlob(blob, `${safeTitle}.pdf`);
+      showToast(novel.language === 'fa' ? 'کتاب PDF با موفقیت دانلود شد' : 'Book PDF downloaded successfully', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Error exporting to PDF', 'error');
+    }
   };
 
   const handleExportEpub = async () => {
-    const blob = await exportToEpub(novel);
-    downloadBlob(blob, `${novel.title.replace(/\s+/g, '_')}.epub`);
+    try {
+      showToast(novel.language === 'fa' ? 'در حال ساخت فایل استاندارد EPUB 3 با فونت‌ها و ساختار فصل‌ها...' : 'Compiling EPUB 3 e-book with embedded fonts & TOC...', 'info');
+      const blob = await exportToEpub(novel);
+      const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
+      downloadBlob(blob, `${safeTitle}.epub`);
+      showToast(novel.language === 'fa' ? 'کتاب الکترونیک EPUB با موفقیت تولید و دانلود شد' : 'EPUB e-book downloaded successfully', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Error exporting to EPUB', 'error');
+    }
   };
 
   const handleExportKindle = async () => {
-    const blob = await exportToKindle(novel);
-    downloadBlob(blob, `${novel.title.replace(/\s+/g, '_')}_Kindle_KDP.epub`);
+    try {
+      showToast(novel.language === 'fa' ? 'در حال ایجاد فایل بهینه‌شده برای آمازون کیندل (KDP)...' : 'Generating Amazon Kindle (KDP) ready e-book package...', 'info');
+      const blob = await exportToKindle(novel);
+      const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
+      downloadBlob(blob, `${safeTitle}_Kindle_KDP.epub`);
+      showToast(novel.language === 'fa' ? 'بسته انتشار کیندل (KDP) با موفقیت دانلود شد' : 'Kindle KDP package downloaded successfully', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Error exporting to Kindle', 'error');
+    }
   };
 
   // Word selection lookup trigger
@@ -328,26 +384,51 @@ export default function App() {
     >
       {/* Primary Top Header Bar with Persistent Progress & Word Tracker */}
       <header className="h-14 border-b border-border bg-card flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-xs z-30">
-        {/* Left Brand & Novel Selector */}
+        {/* Left Brand & Novel Selector with Papyrus Logo */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-primary text-primary-foreground flex items-center justify-center shadow-xs">
-            <Feather className="w-4 h-4" />
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-serif font-bold text-sm tracking-tight text-foreground truncate max-w-[130px] sm:max-w-xs">
-                {novel.title}
-              </h1>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/40 font-mono text-muted-foreground uppercase">
-                {novel.language === 'fa' ? 'رمان' : 'Novel'}
+          <div
+            className="group cursor-pointer flex items-center gap-2"
+            onMouseEnter={() => setIsHeaderLogoHovered(true)}
+            onMouseLeave={() => setIsHeaderLogoHovered(false)}
+            onClick={() => setActiveTab('editor')}
+            title="Papyrus — Novelist Studio"
+          >
+            <PapyrusLogo
+              size="sm"
+              variant="adaptive"
+              motion={isHeaderLogoHovered ? 'hover' : 'none'}
+            />
+            <div className="hidden sm:flex flex-col">
+              <div className="flex items-center gap-1.5 leading-none">
+                <span className="font-serif font-bold text-sm tracking-wide text-foreground">
+                  Papyrus
+                </span>
+                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-primary/15 text-primary border border-primary/20">
+                  {novel.language === 'fa' ? 'رمان' : 'Studio'}
+                </span>
+              </div>
+              <span className="text-[10px] text-muted-foreground font-serif italic">
+                {novel.language === 'fa' ? 'استودیو نگارش' : 'Novelist Suite'}
               </span>
             </div>
-            <p className="text-[11px] text-muted-foreground flex items-center gap-2">
-              <span className="truncate max-w-[90px]">{novel.author}</span>
+          </div>
+
+          <div className="border-l border-border pl-3">
+            <div className="flex items-center gap-2">
+              <h1 className="font-serif font-bold text-sm tracking-tight text-foreground truncate max-w-[120px] sm:max-w-xs">
+                {novel.title}
+              </h1>
+            </div>
+            <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+              <span className="truncate max-w-[85px]">{novel.author}</span>
               <span>•</span>
-              <span className="font-mono text-[10px]">{syncStatus}</span>
-            </p>
+              <span className="inline-flex items-center gap-1 font-mono text-[10px]">
+                {syncMotion !== 'none' && (
+                  <PapyrusLogo size="xs" variant="transparent" motion={syncMotion} className="w-3.5 h-3.5 shrink-0" />
+                )}
+                {syncStatus}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -444,14 +525,108 @@ export default function App() {
             <span className="hidden sm:inline">Drive</span>
           </button>
 
-          {/* Export Dropdown / Quick Docx */}
-          <button
-            onClick={handleExportDocx}
-            className="p-1.5 rounded hover:bg-muted text-foreground border border-border text-xs flex items-center gap-1 transition cursor-pointer"
-            title="Export Word DOCX to PC"
-          >
-            <Download className="w-4 h-4 text-primary" />
-          </button>
+          {/* Multi-Format Export Dropdown (PDF, Word, EPUB, Kindle) */}
+          <div className="relative">
+            <button
+              onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
+              className="px-2.5 py-1.5 rounded bg-muted hover:bg-muted/80 text-foreground border border-border text-xs flex items-center gap-1.5 transition cursor-pointer font-medium"
+              title="Export Novel Formats"
+            >
+              <Download className="w-3.5 h-3.5 text-primary" />
+              <span className="hidden sm:inline">{novel.language === 'fa' ? 'خروجی' : 'Export'}</span>
+            </button>
+
+            {isExportMenuOpen && (
+              <div
+                dir={novel.language === 'fa' ? 'rtl' : 'ltr'}
+                className="absolute top-full right-0 mt-1 z-50 bg-card border border-border shadow-xl rounded-lg p-1.5 w-52 text-xs animate-in fade-in space-y-1"
+              >
+                <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground border-b border-border/60">
+                  {novel.language === 'fa' ? 'فرمت‌های خروجی کتاب' : 'E-Book & Print Exports'}
+                </div>
+
+                <button
+                  onClick={() => {
+                    setIsExportMenuOpen(false);
+                    handleExportPdf();
+                  }}
+                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-6 h-6 rounded bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px]">
+                    PDF
+                  </span>
+                  <div>
+                    <span className="font-medium text-foreground block">
+                      {novel.language === 'fa' ? 'کتاب چاپی (PDF)' : 'PDF Book Layout'}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground block">
+                      {novel.language === 'fa' ? 'صفحه‌بندی وزیری با سرصفحه' : 'Formatted with running headers'}
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsExportMenuOpen(false);
+                    handleExportDocx();
+                  }}
+                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-6 h-6 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-[10px]">
+                    DOC
+                  </span>
+                  <div>
+                    <span className="font-medium text-foreground block">
+                      {novel.language === 'fa' ? 'مایکروسافت ورد (.docx)' : 'Word (.docx)'}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground block">
+                      {novel.language === 'fa' ? 'دست‌نویس استاندارد ویراستاری' : 'Full manuscript with formatting'}
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsExportMenuOpen(false);
+                    handleExportEpub();
+                  }}
+                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-6 h-6 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-[10px]">
+                    EPUB
+                  </span>
+                  <div>
+                    <span className="font-medium text-foreground block">
+                      {novel.language === 'fa' ? 'کتاب الکترونیک (EPUB 3)' : 'EPUB 3 E-Book'}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground block">
+                      {novel.language === 'fa' ? 'فهرست تعاملی و فونت‌های تعبیه‌شده' : 'Embedded fonts & interactive TOC'}
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsExportMenuOpen(false);
+                    handleExportKindle();
+                  }}
+                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-6 h-6 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-[10px]">
+                    KDP
+                  </span>
+                  <div>
+                    <span className="font-medium text-foreground block">
+                      {novel.language === 'fa' ? 'بسته آمازون کیندل (Kindle)' : 'Amazon Kindle (KDP)'}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground block">
+                      {novel.language === 'fa' ? 'بهینه‌شده برای دستگاه‌های کیندل' : 'Kindle-optimized typography'}
+                    </span>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Book Format Settings */}
           <button
@@ -660,6 +835,14 @@ export default function App() {
             customFonts: (prev.customFonts || []).filter(f => f.fontFamily !== family)
           }))
         }
+        onRenameCustomFont={(family, newName) =>
+          setNovel(prev => ({
+            ...prev,
+            customFonts: (prev.customFonts || []).map(f =>
+              f.fontFamily === family ? { ...f, name: newName } : f
+            )
+          }))
+        }
         language={novel.language}
       />
 
@@ -671,19 +854,23 @@ export default function App() {
         language={novel.language}
       />
 
-      {/* Floating Toast Notification */}
+      {/* Floating Toast Notification with Papyrus Logo Motions */}
       {toastMessage && (
         <div
-          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-md shadow-xl text-xs font-medium flex items-center gap-2 border animate-in fade-in slide-in-from-bottom-2 ${
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg shadow-2xl text-xs font-medium flex items-center gap-2.5 border animate-in fade-in slide-in-from-bottom-2 ${
             toastMessage.type === 'success'
-              ? 'bg-primary text-primary-foreground border-primary/50'
+              ? 'bg-card text-foreground border-primary/60 shadow-primary/10'
               : toastMessage.type === 'error'
               ? 'bg-destructive text-destructive-foreground border-destructive/50'
               : 'bg-card text-foreground border-border'
           }`}
         >
-          {toastMessage.type === 'success' && <FileCheck className="w-4 h-4" />}
-          {toastMessage.type === 'error' && <AlertCircle className="w-4 h-4" />}
+          <PapyrusLogo
+            size="xs"
+            variant={toastMessage.type === 'error' ? 'transparent' : 'adaptive'}
+            motion={toastMessage.type === 'error' ? 'error' : 'notification'}
+            className="shrink-0"
+          />
           <span>{toastMessage.text}</span>
         </div>
       )}

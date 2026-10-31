@@ -14,6 +14,7 @@ import {
   Sliders,
   Check
 } from 'lucide-react';
+import { PapyrusLogo } from './PapyrusLogo';
 
 interface BookLayoutPreviewModalProps {
   isOpen: boolean;
@@ -137,9 +138,7 @@ export const BookLayoutPreviewModal: React.FC<BookLayoutPreviewModalProps> = ({
       {/* Top Action Toolbar */}
       <header className="px-6 py-3 border-b border-[#4a4039] bg-[#3a322c] flex flex-wrap items-center justify-between gap-3 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#c0a080]/20 text-[#c0a080] flex items-center justify-center">
-            <Book className="w-4 h-4" />
-          </div>
+          <PapyrusLogo size="sm" variant="dark" motion="hover" />
           <div>
             <h2 className="font-serif font-bold text-sm text-[#ece5d8] flex items-center gap-2">
               {language === 'fa' ? 'پیش‌نمایش صفحه‌بندی کتاب و صحافی' : 'Book Layout, Typesetting & Margin Preview'}
@@ -290,12 +289,13 @@ export const BookLayoutPreviewModal: React.FC<BookLayoutPreviewModalProps> = ({
                     </div>
                   )}
 
-                  <div className="space-y-1.5 mt-auto">
+                  <div className="space-y-2 mt-auto flex flex-col items-center">
+                    <PapyrusLogo size="xs" variant="light" />
                     <p className="text-base font-serif text-[#4a3f35] font-semibold">
                       {language === 'fa' ? `اثر: ${novel.author}` : `By ${novel.author}`}
                     </p>
                     <p className="text-[11px] text-[#7d6b56] font-mono">
-                      {novel.genre} • Novelist Studio Edition
+                      {novel.genre} • Papyrus Novelist Edition
                     </p>
                   </div>
                 </div>

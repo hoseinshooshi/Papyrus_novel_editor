@@ -571,12 +571,15 @@ export const NovelEditor: React.FC<NovelEditorProps> = ({
                 ))}
               </optgroup>
               {(novel.customFonts || []).length > 0 && (
-                <optgroup label={language === 'fa' ? 'فونت‌های شما' : 'Your Custom Fonts'}>
-                  {novel.customFonts.map(f => (
-                    <option key={f.fontFamily} value={f.fontFamily}>
-                      ★ {f.name}
-                    </option>
-                  ))}
+                <optgroup label={language === 'fa' ? 'فونت‌های شما (آپلودشده)' : 'Your Uploaded Fonts'}>
+                  {novel.customFonts.map(f => {
+                    const ext = f.fileName?.split('.').pop()?.toUpperCase() || (f.format ? f.format.toUpperCase() : 'TTF');
+                    return (
+                      <option key={f.fontFamily} value={f.fontFamily}>
+                        ★ {f.name} ({ext})
+                      </option>
+                    );
+                  })}
                 </optgroup>
               )}
             </select>
