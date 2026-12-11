@@ -3,10 +3,9 @@ import lottie, { AnimationItem } from 'lottie-web';
 import loadingAnimation from '../assets/motions/loading.json';
 import notificationAnimation from '../assets/motions/notification.json';
 import errorAnimation from '../assets/motions/error.json';
-import hoverAnimation from '../assets/motions/hover.json';
 import savedAnimation from '../assets/motions/saved.json';
 
-export type LogoMotion = 'none' | 'loading' | 'saved' | 'notification' | 'error' | 'hover';
+export type LogoMotion = 'none' | 'loading' | 'saved' | 'notification' | 'error';
 export type LogoVariant = 'adaptive' | 'light' | 'dark' | 'transparent';
 
 interface PapyrusLogoProps {
@@ -24,7 +23,6 @@ const MOTION_MAP: Record<Exclude<LogoMotion, 'none'>, any> = {
   loading: loadingAnimation,
   notification: notificationAnimation,
   error: errorAnimation,
-  hover: hoverAnimation,
   saved: savedAnimation
 };
 
@@ -96,7 +94,7 @@ export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
         container: containerRef.current,
         renderer: 'svg',
         rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
-        loop: motion === 'loading' || motion === 'hover',
+        loop: motion === 'loading',
         autoplay: true,
         animationData: MOTION_MAP[motion]
       });
