@@ -253,7 +253,7 @@ export const FontManagerModal: React.FC<FontManagerModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-border bg-muted/40 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <PapyrusLogo size="sm" variant="adaptive" motion="hover" />
+            <PapyrusLogo size="sm" variant="adaptive" />
             <div>
               <h3 className="font-serif font-bold text-base text-foreground flex items-center gap-2">
                 <span>{language === 'fa' ? 'مدیریت و آپلود فونت‌های اختصاصی' : 'Font Manager & Typography Studio'}</span>
