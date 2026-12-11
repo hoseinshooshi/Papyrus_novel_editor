@@ -21,7 +21,7 @@ import { QuickBrowserModal } from './components/QuickBrowserModal';
 import { DefinitionPopup } from './components/DefinitionPopup';
 import { CharacterSynopsisPopup } from './components/CharacterSynopsisPopup';
 
-import { PapyrusLogo, LogoMotion } from './components/PapyrusLogo';
+import { PapyrusLogo } from './components/PapyrusLogo';
 
 // Icons
 import {
@@ -52,7 +52,6 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
-  const [syncMotion, setSyncMotion] = useState<LogoMotion>('none');
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   // Novel Data State (local storage + Firestore sync)
@@ -99,9 +98,9 @@ export default function App() {
   });
 
   // Notification toast
-  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ text: string; type: 'info' | 'success' | 'error' | 'saved' | 'loading' } | null>(null);
 
-  const showToast = (text: string, type: 'info' | 'success' | 'error' = 'info') => {
+  const showToast = (text: string, type: 'info' | 'success' | 'error' | 'saved' | 'loading' = 'info') => {
     setToastMessage({ text, type });
     setTimeout(() => {
       setToastMessage(null);
@@ -147,10 +146,6 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('papyrus_novel_v3', JSON.stringify(novel));
     setSyncStatus('Draft saved');
-    setSyncMotion('saved');
-    const saveResetTimer = setTimeout(() => {
-      setSyncMotion('none');
-    }, 1800);
 
     // Inject any custom base64 fonts
     (novel.customFonts || []).forEach(f => {
@@ -184,30 +179,22 @@ export default function App() {
     });
 
     if (currentUser) {
-      setSyncMotion('loading');
       setSyncStatus('Syncing to Cloud...');
       const timer = setTimeout(async () => {
         try {
           const docRef = doc(db, 'novels', currentUser.uid);
           await setDoc(docRef, { ...novel, userId: currentUser.uid, updatedAt: new Date().toISOString() });
           setSyncStatus('Cloud Synced');
-          setSyncMotion('saved');
-          setTimeout(() => setSyncMotion('none'), 2500);
         } catch (err) {
           console.error('Firestore save error:', err);
           setSyncStatus('Local only (Cloud error)');
-          setSyncMotion('error');
-          setTimeout(() => setSyncMotion('none'), 3000);
         }
       }, 1500);
 
       return () => {
         clearTimeout(timer);
-        clearTimeout(saveResetTimer);
       };
     }
-
-    return () => clearTimeout(saveResetTimer);
   }, [novel, currentUser]);
 
   // Sign In with Google
@@ -252,6 +239,7 @@ export default function App() {
     }
 
     try {
+      showToast(novel.language === 'fa' ? 'در حال بارگذاری در گوگل درایو...' : 'Uploading to Google Drive...', 'loading');
       setSyncStatus('Uploading to Google Drive...');
       const docxBlob = await exportToDocx(novel);
       const safeName = `${novel.title.replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_')}_Manuscript.docx`;
@@ -273,7 +261,7 @@ export default function App() {
           novel.language === 'fa'
             ? `دست‌نویس با موفقیت در گوگل درایو ذخیره شد (${safeName})`
             : `Manuscript saved to Google Drive (${safeName})`,
-          'success'
+          'saved'
         );
       } else {
         throw new Error(result.error);
@@ -288,7 +276,7 @@ export default function App() {
   // Export handlers
   const handleExportDocx = async () => {
     try {
-      showToast(novel.language === 'fa' ? 'در حال آماده‌سازی فایل Word (.docx)...' : 'Compiling Word (.docx) manuscript...', 'info');
+      showToast(novel.language === 'fa' ? 'در حال آماده‌سازی فایل Word (.docx)...' : 'Compiling Word (.docx) manuscript...', 'loading');
       const blob = await exportToDocx(novel);
       const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
       downloadBlob(blob, `${safeTitle}.docx`);
@@ -300,7 +288,7 @@ export default function App() {
 
   const handleExportPdf = async () => {
     try {
-      showToast(novel.language === 'fa' ? 'در حال صفحه‌بندی کتاب و تولید PDF...' : 'Typesetting book layout & generating PDF...', 'info');
+      showToast(novel.language === 'fa' ? 'در حال صفحه‌بندی کتاب و تولید PDF...' : 'Typesetting book layout & generating PDF...', 'loading');
       const blob = await exportToPdf(novel);
       const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
       downloadBlob(blob, `${safeTitle}.pdf`);
@@ -312,7 +300,7 @@ export default function App() {
 
   const handleExportEpub = async () => {
     try {
-      showToast(novel.language === 'fa' ? 'در حال ساخت فایل استاندارد EPUB 3 با فونت‌ها و ساختار فصل‌ها...' : 'Compiling EPUB 3 e-book with embedded fonts & TOC...', 'info');
+      showToast(novel.language === 'fa' ? 'در حال ساخت فایل استاندارد EPUB 3 با فونت‌ها و ساختار فصل‌ها...' : 'Compiling EPUB 3 e-book with embedded fonts & TOC...', 'loading');
       const blob = await exportToEpub(novel);
       const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
       downloadBlob(blob, `${safeTitle}.epub`);
@@ -324,7 +312,7 @@ export default function App() {
 
   const handleExportKindle = async () => {
     try {
-      showToast(novel.language === 'fa' ? 'در حال ایجاد فایل بهینه‌شده برای آمازون کیندل (KDP)...' : 'Generating Amazon Kindle (KDP) ready e-book package...', 'info');
+      showToast(novel.language === 'fa' ? 'در حال ایجاد فایل بهینه‌شده برای آمازون کیندل (KDP)...' : 'Generating Amazon Kindle (KDP) ready e-book package...', 'loading');
       const blob = await exportToKindle(novel);
       const safeTitle = (novel.title || 'Novel').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_');
       downloadBlob(blob, `${safeTitle}_Kindle_KDP.epub`);
@@ -419,9 +407,6 @@ export default function App() {
               <span className="truncate max-w-[85px]">{novel.author}</span>
               <span>•</span>
               <span className="inline-flex items-center gap-1 font-mono text-[10px]">
-                {syncMotion !== 'none' && (
-                  <PapyrusLogo size="xs" variant="transparent" motion={syncMotion} className="w-3.5 h-3.5 shrink-0" />
-                )}
                 {syncStatus}
               </span>
             </div>
@@ -854,7 +839,7 @@ export default function App() {
       {toastMessage && (
         <div
           className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg shadow-2xl text-xs font-medium flex items-center gap-2.5 border animate-in fade-in slide-in-from-bottom-2 ${
-            toastMessage.type === 'success'
+            (toastMessage.type === 'success' || toastMessage.type === 'saved')
               ? 'bg-card text-foreground border-primary/60 shadow-primary/10'
               : toastMessage.type === 'error'
               ? 'bg-destructive text-destructive-foreground border-destructive/50'
@@ -864,7 +849,12 @@ export default function App() {
           <PapyrusLogo
             size="xs"
             variant={toastMessage.type === 'error' ? 'transparent' : 'adaptive'}
-            motion={toastMessage.type === 'error' ? 'error' : 'notification'}
+            motion={
+              toastMessage.type === 'error' ? 'error' :
+              toastMessage.type === 'saved' ? 'saved' :
+              toastMessage.type === 'loading' ? 'loading' :
+              'notification'
+            }
             className="shrink-0"
           />
           <span>{toastMessage.text}</span>
