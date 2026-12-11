@@ -53,7 +53,6 @@ export default function App() {
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
   const [syncMotion, setSyncMotion] = useState<LogoMotion>('none');
-  const [isHeaderLogoHovered, setIsHeaderLogoHovered] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   // Novel Data State (local storage + Firestore sync)
@@ -388,15 +387,12 @@ export default function App() {
         <div className="flex items-center gap-3">
           <div
             className="group cursor-pointer flex items-center gap-2"
-            onMouseEnter={() => setIsHeaderLogoHovered(true)}
-            onMouseLeave={() => setIsHeaderLogoHovered(false)}
             onClick={() => setActiveTab('editor')}
             title="Papyrus — Novelist Studio"
           >
             <PapyrusLogo
               size="sm"
               variant="adaptive"
-              motion={isHeaderLogoHovered ? 'hover' : 'none'}
             />
             <div className="hidden sm:flex flex-col">
               <div className="flex items-center gap-1.5 leading-none">
