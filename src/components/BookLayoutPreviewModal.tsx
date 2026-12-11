@@ -138,7 +138,7 @@ export const BookLayoutPreviewModal: React.FC<BookLayoutPreviewModalProps> = ({
       {/* Top Action Toolbar */}
       <header className="px-6 py-3 border-b border-[#4a4039] bg-[#3a322c] flex flex-wrap items-center justify-between gap-3 shadow-md">
         <div className="flex items-center gap-3">
-          <PapyrusLogo size="sm" variant="dark" motion="hover" />
+          <PapyrusLogo size="sm" variant="dark" />
           <div>
             <h2 className="font-serif font-bold text-sm text-[#ece5d8] flex items-center gap-2">
               {language === 'fa' ? 'پیش‌نمایش صفحه‌بندی کتاب و صحافی' : 'Book Layout, Typesetting & Margin Preview'}
