@@ -28,6 +28,18 @@ const MOTION_MAP: Record<Exclude<LogoMotion, 'none'>, any> = {
   saved: savedAnimation
 };
 
+// The supplied artwork is centered inside a 216×140 animation canvas.
+// This viewport enlarges that canvas while clipping only its empty margins.
+const ARTWORK_VIEWPORT: React.CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  top: '50%',
+  width: '364%',
+  height: '236%',
+  maxWidth: 'none',
+  transform: 'translate(-50%, -50%)'
+};
+
 export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
   size = 'md',
   variant = 'adaptive',
@@ -41,7 +53,6 @@ export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const animInstanceRef = useRef<AnimationItem | null>(null);
 
-  // Size mappings
   const sizeConfig = {
     xs: { box: 'w-6 h-6', icon: 'w-5 h-5', text: 'text-sm', sub: 'text-[9px]' },
     sm: { box: 'w-8 h-8', icon: 'w-7 h-7', text: 'text-base', sub: 'text-[10px]' },
@@ -50,7 +61,6 @@ export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
     xl: { box: 'w-16 h-16', icon: 'w-14 h-14', text: 'text-2xl', sub: 'text-xs' }
   }[size];
 
-  // Background badge styling based on variant
   const getBadgeStyle = () => {
     switch (variant) {
       case 'light':
@@ -65,36 +75,43 @@ export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
     }
   };
 
-  // Play Lottie animation if motion is requested
+  const getArtworkFilter = () => {
+    if (variant === 'dark') return 'brightness-0 invert';
+    if (variant === 'light') return '';
+    return 'dark:brightness-0 dark:invert';
+  };
+
   useEffect(() => {
-    if (motion !== 'none' && containerRef.current && MOTION_MAP[motion]) {
-      // Destroy previous animation if any
-      if (animInstanceRef.current) {
-        animInstanceRef.current.destroy();
-      }
+    if (motion === 'none' || !containerRef.current) {
+      animInstanceRef.current?.destroy();
+      animInstanceRef.current = null;
+      return;
+    }
 
-      try {
-        const anim = lottie.loadAnimation({
-          container: containerRef.current,
-          renderer: 'svg',
-          loop: motion === 'loading' || motion === 'hover',
-          autoplay: true,
-          animationData: MOTION_MAP[motion]
-        });
+    animInstanceRef.current?.destroy();
+    animInstanceRef.current = null;
 
-        animInstanceRef.current = anim;
+    try {
+      const anim = lottie.loadAnimation({
+        container: containerRef.current,
+        renderer: 'svg',
+        rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
+        loop: motion === 'loading' || motion === 'hover',
+        autoplay: true,
+        animationData: MOTION_MAP[motion]
+      });
 
-        return () => {
-          anim.destroy();
-        };
-      } catch (err) {
-        console.warn('Lottie motion error:', err);
-      }
-    } else {
-      if (animInstanceRef.current) {
-        animInstanceRef.current.destroy();
-        animInstanceRef.current = null;
-      }
+      animInstanceRef.current = anim;
+
+      return () => {
+        anim.destroy();
+        if (animInstanceRef.current === anim) {
+          animInstanceRef.current = null;
+        }
+      };
+    } catch (err) {
+      console.warn('Lottie motion error:', err);
+      animInstanceRef.current = null;
     }
   }, [motion]);
 
@@ -103,34 +120,30 @@ export const PapyrusLogo: React.FC<PapyrusLogoProps> = ({
       onClick={onClick}
       className={`inline-flex items-center gap-2.5 select-none ${onClick ? 'cursor-pointer' : ''} ${className}`}
     >
-      {/* Icon or Lottie motion container */}
       <div
         className={`${sizeConfig.box} rounded-lg flex items-center justify-center shrink-0 overflow-hidden transition-all duration-200 ${getBadgeStyle()}`}
       >
-        {motion !== 'none' ? (
-          <div
-            ref={containerRef}
-            className={`${sizeConfig.icon} flex items-center justify-center scale-125`}
-          />
-        ) : (
-          /* Pure Vector Papyrus Pen Nib Logo */
-          <svg
-            viewBox="0 0 48 60"
-            fill="currentColor"
-            className={`${sizeConfig.icon} p-1 transition-transform group-hover:scale-105`}
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Left Nib Half */}
-            <path d="M 20 0.5 C 20.4 4.5 19.3 16 12.8 27.5 C 19.2 39.5 19.8 59 19.8 59 C 14.5 53 0.2 40 0.5 15.5 C 4.5 7.5 19.5 0.5 20 0.5 Z" />
-            {/* Right Nib Half */}
-            <path d="M 28 0.5 C 34 0.5 47.5 7.5 47.5 30.5 C 33 43.5 28 53 28 53 C 32 35.5 36.5 28 36.5 28 C 32.5 21 28 0.5 28 0.5 Z" />
-            {/* Center Slit Diamond */}
-            <path d="M 24 23 L 28 27 L 24 33 L 20 27 Z" />
-          </svg>
-        )}
+        <div className={`${sizeConfig.icon} relative flex items-center justify-center overflow-hidden `}>
+          {motion !== 'none' ? (
+            <div
+              ref={containerRef}
+              aria-hidden="true"
+              className={`absolute ${getArtworkFilter()}`}
+              style={ARTWORK_VIEWPORT}
+            />
+          ) : (
+            <img
+              src="/papyrus-logo.svg"
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className={`absolute ${getArtworkFilter()}`}
+              style={ARTWORK_VIEWPORT}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Brand Text */}
       {withText && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5 leading-none">
