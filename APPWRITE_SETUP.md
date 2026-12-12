@@ -1,6 +1,6 @@
 # Papyrus — Appwrite setup
 
-Papyrus uses Appwrite for Google sign-in, novel metadata, novel-file storage, and uploaded assets. The application uses **TablesDB** (available on the free Appwrite plan) and Appwrite Storage. It does not use DocumentsDB or Firebase.
+Papyrus uses Appwrite for Google sign-in, novel metadata, novel-file storage, and uploaded assets. The application uses **TablesDB** (available on the free Appwrite plan) and Appwrite Storage.
 
 ## 1. Existing Appwrite resources
 
