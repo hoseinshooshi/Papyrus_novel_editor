@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { auth, googleProvider, db } from './lib/firebase';
-import { signInWithPopup, signOut, onAuthStateChanged, User, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { AppwriteUser, getAppwriteServices, isAppwriteConfigured, loadNovelFromAppwrite, saveNovelToAppwrite, signOutFromAppwrite, startGoogleSignIn } from './lib/appwrite';
 import { NovelProject, LookupDefinition, CustomFont, NovelChapter } from './types/novel';
 import { INITIAL_NOVEL, BUILT_IN_FONTS } from './lib/initialData';
 import { exportToDocx, exportToPdf, exportToEpub, exportToKindle, downloadBlob } from './lib/exportUtils';
-import { uploadToGoogleDrive } from './lib/driveService';
+import { requestGoogleDriveAccessToken, uploadToGoogleDrive } from './lib/driveService';
 import { lookupWordDefinition } from './lib/dictionaryService';
 
 // Components
@@ -48,15 +46,16 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  // Authentication & Google Drive token state
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  // Appwrite authentication and optional Google Drive authorization
+  const [currentUser, setCurrentUser] = useState<AppwriteUser | null>(null);
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
+  const [cloudReady, setCloudReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
-  // Novel Data State (local storage + Firestore sync)
+  // Novel Data State (local storage + Appwrite sync)
   const [novel, setNovel] = useState<NovelProject>(() => {
-    const saved = localStorage.getItem('khabar_qalam_novel_v2');
+    const saved = localStorage.getItem('papyrus_novel_v3') || localStorage.getItem('khabar_qalam_novel_v2');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -118,47 +117,72 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // Auth Listener
+  // Restore the Appwrite session and load the signed-in user's novel.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async user => {
-      setCurrentUser(user);
-      if (user) {
-        try {
-          const docRef = doc(db, 'novels', user.uid);
-          const snap = await getDoc(docRef);
-          if (snap.exists()) {
-            const data = snap.data() as NovelProject;
-            setNovel(data);
-            if (data.chapters[0]) {
-              setActiveChapterId(data.chapters[0].id);
-            }
-            setSyncStatus('Synced with Cloud');
-          }
-        } catch (err) {
-          console.error('Firestore load error:', err);
-        }
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      if (!isAppwriteConfigured()) {
+        setSyncStatus('Local storage active');
+        setCloudReady(true);
+        return;
       }
-    });
-    return () => unsubscribe();
+
+      try {
+        const { account } = await getAppwriteServices();
+        const user = await account.get() as AppwriteUser;
+        if (cancelled) return;
+
+        setCurrentUser(user);
+        try {
+          const cloudNovel = await loadNovelFromAppwrite(user.$id);
+          if (!cancelled && cloudNovel) {
+            setNovel(cloudNovel);
+            if (cloudNovel.chapters[0]) setActiveChapterId(cloudNovel.chapters[0].id);
+            setSyncStatus('Synced with Appwrite');
+          } else if (!cancelled) {
+            setSyncStatus('Local draft ready to sync');
+          }
+        } catch (loadError) {
+          console.error('Appwrite novel load error:', loadError);
+          if (!cancelled) setSyncStatus('Appwrite load error');
+        }
+      } catch (error) {
+        const code = (error as { code?: number })?.code;
+        if (code !== 401) {
+          console.error('Appwrite session restore error:', error);
+          if (!cancelled) setSyncStatus('Appwrite connection error');
+        } else if (!cancelled) {
+          setCurrentUser(null);
+          setSyncStatus('Local storage active');
+        }
+      } finally {
+        if (!cancelled) setCloudReady(true);
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Save to LocalStorage whenever novel changes
+  // Save locally first, then synchronize to Appwrite after a short debounce.
   useEffect(() => {
     localStorage.setItem('papyrus_novel_v3', JSON.stringify(novel));
-    setSyncStatus('Draft saved');
 
-    // Inject any custom base64 fonts
-    (novel.customFonts || []).forEach(f => {
-      if (f.fileData) {
-        const familyName = f.fontFamily.replace(/['",]/g, '').trim().split(' ')[0];
+    // Inject locally cached custom font data for the editor and export tools.
+    (novel.customFonts || []).forEach(font => {
+      if (font.fileData) {
+        const familyName = font.fontFamily.replace(/['",]/g, '').trim().split(' ')[0];
         const styleId = `font-face-${familyName}`;
         if (!document.getElementById(styleId)) {
           const styleTag = document.createElement('style');
           styleTag.id = styleId;
-          styleTag.innerHTML = `
+          styleTag.textContent = `
             @font-face {
               font-family: '${familyName}';
-              src: url('${f.fileData}') format('${f.format || 'truetype'}');
+              src: url('${font.fileData}') format('${font.format || 'truetype'}');
               font-weight: normal;
               font-style: normal;
               font-display: swap;
@@ -169,82 +193,93 @@ export default function App() {
 
         if ('FontFace' in window) {
           try {
-            const fontFace = new FontFace(familyName, `url(${f.fileData})`);
+            const fontFace = new FontFace(familyName, `url(${font.fileData})`);
             fontFace.load().then(loaded => document.fonts.add(loaded)).catch(() => {});
           } catch {
-            // style tag fallback already appended
+            // The style tag above is the fallback.
           }
         }
       }
     });
 
-    if (currentUser) {
-      setSyncStatus('Syncing to Cloud...');
-      const timer = setTimeout(async () => {
-        try {
-          const docRef = doc(db, 'novels', currentUser.uid);
-          await setDoc(docRef, { ...novel, userId: currentUser.uid, updatedAt: new Date().toISOString() });
-          setSyncStatus('Cloud Synced');
-        } catch (err) {
-          console.error('Firestore save error:', err);
-          setSyncStatus('Local only (Cloud error)');
-        }
-      }, 1500);
-
-      return () => {
-        clearTimeout(timer);
-      };
+    if (!currentUser || !cloudReady) {
+      if (!currentUser) setSyncStatus('Local storage active');
+      return;
     }
-  }, [novel, currentUser]);
 
-  // Sign In with Google
+    setSyncStatus('Syncing to Appwrite...');
+    const timer = window.setTimeout(async () => {
+      try {
+        const savedNovel = await saveNovelToAppwrite(novel, currentUser.$id);
+        const assetsChanged =
+          savedNovel.coverImageFileId !== novel.coverImageFileId ||
+          savedNovel.customFonts.some((font, index) =>
+            font.storageFileId !== novel.customFonts?.[index]?.storageFileId
+          );
+
+        if (assetsChanged) {
+          setNovel(current => current === novel
+            ? {
+                ...current,
+                coverImageFileId: savedNovel.coverImageFileId,
+                customFonts: savedNovel.customFonts
+              }
+            : current);
+        }
+        setSyncStatus('Cloud Synced');
+      } catch (error) {
+        console.error('Appwrite save error:', error);
+        setSyncStatus('Local only (Appwrite error)');
+      }
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [novel, currentUser, cloudReady]);
+
+  // Sign in through Appwrite's Google OAuth provider.
   const handleSignIn = async () => {
     try {
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
-      const result = await signInWithPopup(auth, googleProvider);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        setGoogleAccessToken(credential.accessToken);
-      }
-      showToast(novel.language === 'fa' ? 'با موفقیت وارد شدید' : 'Signed in successfully', 'success');
-    } catch (error: any) {
-      if (error?.code === 'auth/popup-closed-by-user' || error?.code === 'auth/cancelled-popup-request') {
-        setSyncStatus('Local storage active');
-        return;
-      }
-      if (error?.code === 'auth/popup-blocked') {
-        showToast(
-          novel.language === 'fa'
-            ? 'پنجره پاپ‌آپ ورود توسط مرورگر مسدود شد.'
-            : 'Pop-up blocked by browser. Please allow popups for this site.',
-          'error'
-        );
-        return;
-      }
-      showToast(error.message || 'Authentication error', 'error');
+      await startGoogleSignIn();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Appwrite authentication error';
+      showToast(message, 'error');
     }
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
-    setGoogleAccessToken(null);
-    showToast(novel.language === 'fa' ? 'از حساب کاربری خارج شدید' : 'Signed out', 'info');
+    try {
+      await signOutFromAppwrite();
+      setCurrentUser(null);
+      setGoogleAccessToken(null);
+      setCloudReady(true);
+      showToast(novel.language === 'fa' ? 'از حساب کاربری خارج شدید' : 'Signed out', 'info');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Sign out failed';
+      showToast(message, 'error');
+    }
   };
 
-  // Upload to Google Drive
+  // Upload to Google Drive using a separate, user-triggered Google OAuth grant.
   const handleUploadDrive = async () => {
-    if (!googleAccessToken) {
+    if (!currentUser) {
       await handleSignIn();
       return;
     }
 
     try {
+      let accessToken = googleAccessToken;
+      if (!accessToken) {
+        const env = import.meta.env as unknown as Record<string, string | undefined>;
+        accessToken = await requestGoogleDriveAccessToken(env.VITE_GOOGLE_OAUTH_CLIENT_ID || '');
+        setGoogleAccessToken(accessToken);
+      }
+
       showToast(novel.language === 'fa' ? 'در حال بارگذاری در گوگل درایو...' : 'Uploading to Google Drive...', 'loading');
       setSyncStatus('Uploading to Google Drive...');
       const docxBlob = await exportToDocx(novel);
-      const safeName = `${novel.title.replace(/[^a-zA-Z0-9_\u0600-\u06FF-]/g, '_')}_Manuscript.docx`;
+      const safeName = `${novel.title.replace(/[^a-zA-Z0-9_\\u0600-\\u06FF-]/g, '_')}_Manuscript.docx`;
       const result = await uploadToGoogleDrive(
-        googleAccessToken,
+        accessToken,
         safeName,
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         docxBlob
@@ -266,9 +301,10 @@ export default function App() {
       } else {
         throw new Error(result.error);
       }
-    } catch (err: any) {
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Google Drive upload failed';
       console.error('Drive upload failed:', err);
-      showToast(err.message || 'Google Drive Upload Error', 'error');
+      showToast(message, 'error');
       setSyncStatus('Drive upload failed');
     }
   };
@@ -631,7 +667,7 @@ export default function App() {
           {currentUser ? (
             <div className="flex items-center gap-2 pl-1 border-l border-border">
               <span className="text-xs text-foreground font-medium hidden md:inline truncate max-w-[90px]">
-                {currentUser.displayName || currentUser.email?.split('@')[0]}
+                {currentUser.name || currentUser.email?.split('@')[0]}
               </span>
               <button
                 onClick={handleSignOut}
