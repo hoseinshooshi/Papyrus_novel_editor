@@ -6,7 +6,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import {
   Client,
-  Databases,
+  DocumentsDB,
   ID,
   Permission,
   Query,
@@ -49,7 +49,7 @@ const appwriteClient = new Client()
 const firebaseAuth = getAuth(firebaseApp);
 const firestore = getFirestore(firebaseApp);
 const users = new Users(appwriteClient);
-const databases = new Databases(appwriteClient);
+const databases = new DocumentsDB(appwriteClient);
 const storage = new Storage(appwriteClient);
 
 function toDataUrlParts(value) {
