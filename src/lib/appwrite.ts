@@ -17,7 +17,7 @@ interface AppwriteConfig {
 type AppwriteSdk = {
   Client: new () => any;
   Account: new (client: any) => any;
-  Databases: new (client: any) => any;
+  DocumentsDB: new (client: any) => any;
   Storage: new (client: any) => any;
   ID: { unique: () => string };
   Permission: {
@@ -35,7 +35,7 @@ declare global {
   }
 }
 
-const APPWRITE_SDK_URL = 'https://sdk.appwrite.io/web/30.1.0/sdk.min.js';
+const APPWRITE_SDK_URL = 'https://cdn.jsdelivr.net/npm/appwrite@30.1.0/dist/iife/sdk.js';
 let sdkLoadPromise: Promise<AppwriteSdk> | null = null;
 
 function readConfig(): AppwriteConfig {
@@ -115,7 +115,7 @@ export async function getAppwriteServices() {
   return {
     config,
     account: new sdk.Account(client),
-    databases: new sdk.Databases(client),
+    databases: new sdk.DocumentsDB(client),
     storage: new sdk.Storage(client),
     sdk
   };
@@ -211,11 +211,10 @@ async function hydrateAssets(
 
   if (hydrated.coverImageFileId && !hydrated.coverImage) {
     try {
-      const result = await storage.getFileDownload({
-        bucketId,
-        fileId: hydrated.coverImageFileId
-      });
-      const blob = result instanceof Blob ? result : new Blob([result]);
+      const downloadUrl = storage.getFileDownload({ bucketId, fileId: hydrated.coverImageFileId });
+      const response = await fetch(downloadUrl, { credentials: 'include' });
+      if (!response.ok) throw new Error(`Appwrite cover download failed: HTTP ${response.status}`);
+      const blob = await response.blob();
       hydrated.coverImage = await blobToDataUrl(blob);
     } catch (error) {
       console.warn('Could not download the novel cover from Appwrite Storage:', error);
@@ -226,11 +225,10 @@ async function hydrateAssets(
     hydrated.customFonts.map(async font => {
       if (!font.storageFileId || font.fileData) return font;
       try {
-        const result = await storage.getFileDownload({
-          bucketId,
-          fileId: font.storageFileId
-        });
-        const blob = result instanceof Blob ? result : new Blob([result]);
+        const downloadUrl = storage.getFileDownload({ bucketId, fileId: font.storageFileId });
+        const response = await fetch(downloadUrl, { credentials: 'include' });
+        if (!response.ok) throw new Error(`Appwrite font download failed: HTTP ${response.status}`);
+        const blob = await response.blob();
         return { ...font, fileData: await blobToDataUrl(blob) };
       } catch (error) {
         console.warn(`Could not download custom font "${font.name}" from Appwrite Storage:`, error);
@@ -243,8 +241,10 @@ async function hydrateAssets(
     (hydrated.characters || []).map(async character => {
       if (!character.avatarFileId || character.avatarUrl) return character;
       try {
-        const result = await storage.getFileDownload({ bucketId, fileId: character.avatarFileId });
-        const blob = result instanceof Blob ? result : new Blob([result]);
+        const downloadUrl = storage.getFileDownload({ bucketId, fileId: character.avatarFileId });
+        const response = await fetch(downloadUrl, { credentials: 'include' });
+        if (!response.ok) throw new Error(`Appwrite avatar download failed: HTTP ${response.status}`);
+        const blob = await response.blob();
         return { ...character, avatarUrl: await blobToDataUrl(blob) };
       } catch (error) {
         console.warn(`Could not download avatar for "${character.name}" from Appwrite Storage:`, error);
@@ -257,8 +257,10 @@ async function hydrateAssets(
     (hydrated.researchNotes || []).map(async note => {
       if (!note.imageFileId || note.imageUrl) return note;
       try {
-        const result = await storage.getFileDownload({ bucketId, fileId: note.imageFileId });
-        const blob = result instanceof Blob ? result : new Blob([result]);
+        const downloadUrl = storage.getFileDownload({ bucketId, fileId: note.imageFileId });
+        const response = await fetch(downloadUrl, { credentials: 'include' });
+        if (!response.ok) throw new Error(`Appwrite research image download failed: HTTP ${response.status}`);
+        const blob = await response.blob();
         return { ...note, imageUrl: await blobToDataUrl(blob) };
       } catch (error) {
         console.warn(`Could not download image for research note "${note.title}" from Appwrite Storage:`, error);
