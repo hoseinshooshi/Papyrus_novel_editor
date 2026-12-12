@@ -309,7 +309,7 @@ export async function loadNovelFromAppwrite(userId: string): Promise<NovelProjec
   }
 }
 
-export async function saveNovelToAppwrite(
+async function performSaveNovelToAppwrite(
   novel: NovelProject,
   userId: string
 ): Promise<NovelProject> {
@@ -444,4 +444,19 @@ export async function saveNovelToAppwrite(
   }));
 
   return localNovel;
+}
+
+let appwriteSaveQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Serialize cloud saves in this browser session so a slow earlier request
+ * cannot finish after and overwrite a newer novel revision.
+ */
+export function saveNovelToAppwrite(
+  novel: NovelProject,
+  userId: string
+): Promise<NovelProject> {
+  const operation = appwriteSaveQueue.then(() => performSaveNovelToAppwrite(novel, userId));
+  appwriteSaveQueue = operation.then(() => undefined, () => undefined);
+  return operation;
 }
