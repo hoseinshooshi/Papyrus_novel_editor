@@ -122,7 +122,7 @@ export async function getAppwriteServices() {
 }
 
 export async function startGoogleSignIn(): Promise<void> {
-  const { account, config, sdk } = await getAppwriteServices();
+  const { account, sdk } = await getAppwriteServices();
   const redirect = window.location.origin + window.location.pathname;
   await account.createOAuth2Session({
     provider: sdk.OAuthProvider.Google,
