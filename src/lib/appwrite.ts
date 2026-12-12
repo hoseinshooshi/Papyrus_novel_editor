@@ -10,14 +10,14 @@ interface AppwriteConfig {
   endpoint: string;
   projectId: string;
   databaseId: string;
-  novelsCollectionId: string;
+  novelsTableId: string;
   assetsBucketId: string;
 }
 
 type AppwriteSdk = {
   Client: new () => any;
   Account: new (client: any) => any;
-  DocumentsDB: new (client: any) => any;
+  TablesDB: new (client: any) => any;
   Storage: new (client: any) => any;
   ID: { unique: () => string };
   Permission: {
@@ -36,6 +36,7 @@ declare global {
 }
 
 const APPWRITE_SDK_URL = 'https://sdk.appwrite.io/web/30.1.0/sdk.min.js';
+const MAX_NOVEL_FILE_BYTES = 50_000_000;
 let sdkLoadPromise: Promise<AppwriteSdk> | null = null;
 
 function readConfig(): AppwriteConfig {
@@ -44,7 +45,11 @@ function readConfig(): AppwriteConfig {
     endpoint: (env.VITE_APPWRITE_ENDPOINT || '').trim().replace(/\/$/, ''),
     projectId: (env.VITE_APPWRITE_PROJECT_ID || '').trim(),
     databaseId: (env.VITE_APPWRITE_DATABASE_ID || '').trim(),
-    novelsCollectionId: (env.VITE_APPWRITE_NOVELS_COLLECTION_ID || '').trim(),
+    novelsTableId: (
+      env.VITE_APPWRITE_NOVELS_TABLE_ID ||
+      env.VITE_APPWRITE_NOVELS_COLLECTION_ID ||
+      ''
+    ).trim(),
     assetsBucketId: (env.VITE_APPWRITE_ASSETS_BUCKET_ID || '').trim()
   };
 
@@ -54,7 +59,7 @@ function readConfig(): AppwriteConfig {
 
   if (missing.length) {
     throw new Error(
-      `Appwrite is not configured. Missing environment variables: ${missing.join(', ')}`
+      'Appwrite is not configured. Missing values: ' + missing.join(', ')
     );
   }
 
@@ -75,7 +80,9 @@ async function loadSdk(): Promise<AppwriteSdk> {
   if (sdkLoadPromise) return sdkLoadPromise;
 
   sdkLoadPromise = new Promise<AppwriteSdk>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-papyrus-appwrite-sdk]');
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[data-papyrus-appwrite-sdk]'
+    );
     const script = existing || document.createElement('script');
 
     const onLoad = () => {
@@ -88,7 +95,7 @@ async function loadSdk(): Promise<AppwriteSdk> {
     };
     const onError = () => {
       sdkLoadPromise = null;
-      reject(new Error('Could not load the Appwrite Web SDK. Check your network or CDN access.'));
+      reject(new Error('Could not load the Appwrite Web SDK. Check network or CDN access.'));
     };
 
     script.addEventListener('load', onLoad, { once: true });
@@ -115,7 +122,7 @@ export async function getAppwriteServices() {
   return {
     config,
     account: new sdk.Account(client),
-    databases: new sdk.DocumentsDB(client),
+    tablesDB: new sdk.TablesDB(client),
     storage: new sdk.Storage(client),
     sdk
   };
@@ -168,6 +175,48 @@ function safeFileName(fileName: string): string {
   return fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'asset';
 }
 
+function ownerFilePermissions(sdk: AppwriteSdk, userId: string): string[] {
+  const owner = sdk.Role.user(userId);
+  return [
+    sdk.Permission.read(owner),
+    sdk.Permission.update(owner),
+    sdk.Permission.delete(owner)
+  ];
+}
+
+async function downloadStorageBlob(
+  storage: any,
+  bucketId: string,
+  fileId: string
+): Promise<Blob> {
+  const downloadUrl = storage.getFileDownload({ bucketId, fileId });
+  const response = await fetch(downloadUrl, { credentials: 'include' });
+  if (!response.ok) {
+    throw new Error('Appwrite Storage download failed: HTTP ' + response.status);
+  }
+  return response.blob();
+}
+
+async function uploadBlob(
+  storage: any,
+  sdk: AppwriteSdk,
+  bucketId: string,
+  userId: string,
+  blob: Blob,
+  fileName: string
+): Promise<string> {
+  const file = new File([blob], safeFileName(fileName), {
+    type: blob.type || 'application/octet-stream'
+  });
+  const result = await storage.createFile({
+    bucketId,
+    fileId: sdk.ID.unique(),
+    file,
+    permissions: ownerFilePermissions(sdk, userId)
+  });
+  return result.$id as string;
+}
+
 async function uploadDataUrl(
   storage: any,
   sdk: AppwriteSdk,
@@ -181,11 +230,7 @@ async function uploadDataUrl(
     bucketId,
     fileId: sdk.ID.unique(),
     file,
-    permissions: [
-      sdk.Permission.read(sdk.Role.user(userId)),
-      sdk.Permission.update(sdk.Role.user(userId)),
-      sdk.Permission.delete(sdk.Role.user(userId))
-    ]
+    permissions: ownerFilePermissions(sdk, userId)
   });
   return result.$id as string;
 }
@@ -199,6 +244,40 @@ function assetIds(novel: Partial<NovelProject>): string[] {
   ].filter((value): value is string => Boolean(value));
 }
 
+function stripInlineAssets(novel: NovelProject): NovelProject {
+  const cloudNovel = JSON.parse(JSON.stringify(novel)) as NovelProject;
+
+  if (isDataUrl(cloudNovel.coverImage) && cloudNovel.coverImageFileId) {
+    delete cloudNovel.coverImage;
+  }
+
+  cloudNovel.customFonts = (cloudNovel.customFonts || []).map(font => {
+    if (isDataUrl(font.fileData) && font.storageFileId) {
+      const { fileData: _fileData, ...metadata } = font;
+      return metadata;
+    }
+    return font;
+  });
+
+  cloudNovel.characters = (cloudNovel.characters || []).map(character => {
+    if (isDataUrl(character.avatarUrl) && character.avatarFileId) {
+      const { avatarUrl: _avatarUrl, ...metadata } = character;
+      return metadata;
+    }
+    return character;
+  });
+
+  cloudNovel.researchNotes = (cloudNovel.researchNotes || []).map(note => {
+    if (isDataUrl(note.imageUrl) && note.imageFileId) {
+      const { imageUrl: _imageUrl, ...metadata } = note;
+      return metadata;
+    }
+    return note;
+  });
+
+  return cloudNovel;
+}
+
 async function hydrateAssets(
   novel: NovelProject,
   storage: any,
@@ -206,16 +285,20 @@ async function hydrateAssets(
 ): Promise<NovelProject> {
   const hydrated: NovelProject = {
     ...novel,
-    customFonts: [...(novel.customFonts || [])]
+    customFonts: [...(novel.customFonts || [])],
+    characters: [...(novel.characters || [])],
+    researchNotes: [...(novel.researchNotes || [])],
+    locations: [...(novel.locations || [])],
+    timeline: [...(novel.timeline || [])],
+    lore: [...(novel.lore || [])],
+    outlineHierarchy: [...(novel.outlineHierarchy || [])]
   };
 
   if (hydrated.coverImageFileId && !hydrated.coverImage) {
     try {
-      const downloadUrl = storage.getFileDownload({ bucketId, fileId: hydrated.coverImageFileId });
-      const response = await fetch(downloadUrl, { credentials: 'include' });
-      if (!response.ok) throw new Error(`Appwrite cover download failed: HTTP ${response.status}`);
-      const blob = await response.blob();
-      hydrated.coverImage = await blobToDataUrl(blob);
+      hydrated.coverImage = await blobToDataUrl(
+        await downloadStorageBlob(storage, bucketId, hydrated.coverImageFileId)
+      );
     } catch (error) {
       console.warn('Could not download the novel cover from Appwrite Storage:', error);
     }
@@ -225,45 +308,36 @@ async function hydrateAssets(
     hydrated.customFonts.map(async font => {
       if (!font.storageFileId || font.fileData) return font;
       try {
-        const downloadUrl = storage.getFileDownload({ bucketId, fileId: font.storageFileId });
-        const response = await fetch(downloadUrl, { credentials: 'include' });
-        if (!response.ok) throw new Error(`Appwrite font download failed: HTTP ${response.status}`);
-        const blob = await response.blob();
+        const blob = await downloadStorageBlob(storage, bucketId, font.storageFileId);
         return { ...font, fileData: await blobToDataUrl(blob) };
       } catch (error) {
-        console.warn(`Could not download custom font "${font.name}" from Appwrite Storage:`, error);
+        console.warn('Could not download custom font "' + font.name + '":', error);
         return font;
       }
     })
   );
 
   hydrated.characters = await Promise.all(
-    (hydrated.characters || []).map(async character => {
+    hydrated.characters.map(async character => {
       if (!character.avatarFileId || character.avatarUrl) return character;
       try {
-        const downloadUrl = storage.getFileDownload({ bucketId, fileId: character.avatarFileId });
-        const response = await fetch(downloadUrl, { credentials: 'include' });
-        if (!response.ok) throw new Error(`Appwrite avatar download failed: HTTP ${response.status}`);
-        const blob = await response.blob();
+        const blob = await downloadStorageBlob(storage, bucketId, character.avatarFileId);
         return { ...character, avatarUrl: await blobToDataUrl(blob) };
       } catch (error) {
-        console.warn(`Could not download avatar for "${character.name}" from Appwrite Storage:`, error);
+        console.warn('Could not download avatar for "' + character.name + '":', error);
         return character;
       }
     })
   );
 
   hydrated.researchNotes = await Promise.all(
-    (hydrated.researchNotes || []).map(async note => {
+    hydrated.researchNotes.map(async note => {
       if (!note.imageFileId || note.imageUrl) return note;
       try {
-        const downloadUrl = storage.getFileDownload({ bucketId, fileId: note.imageFileId });
-        const response = await fetch(downloadUrl, { credentials: 'include' });
-        if (!response.ok) throw new Error(`Appwrite research image download failed: HTTP ${response.status}`);
-        const blob = await response.blob();
+        const blob = await downloadStorageBlob(storage, bucketId, note.imageFileId);
         return { ...note, imageUrl: await blobToDataUrl(blob) };
       } catch (error) {
-        console.warn(`Could not download image for research note "${note.title}" from Appwrite Storage:`, error);
+        console.warn('Could not download image for research note "' + note.title + '":', error);
         return note;
       }
     })
@@ -272,65 +346,83 @@ async function hydrateAssets(
   return hydrated;
 }
 
+async function loadNovelFile(
+  storage: any,
+  bucketId: string,
+  fileId: string
+): Promise<NovelProject> {
+  const blob = await downloadStorageBlob(storage, bucketId, fileId);
+  const json = await blob.text();
+  const parsed = JSON.parse(json) as NovelProject;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.chapters)) {
+    throw new Error('The saved Papyrus novel file is invalid or incomplete.');
+  }
+  return parsed;
+}
+
 export async function loadNovelFromAppwrite(userId: string): Promise<NovelProject | null> {
-  const { config, databases, storage } = await getAppwriteServices();
+  const { config, tablesDB, storage } = await getAppwriteServices();
+
+  let row: any;
   try {
-    const document = await databases.getDocument({
+    row = await tablesDB.getRow({
       databaseId: config.databaseId,
-      collectionId: config.novelsCollectionId,
-      documentId: userId
+      tableId: config.novelsTableId,
+      rowId: userId
     });
-
-    const {
-      $id: _id,
-      $collectionId: _collectionId,
-      $databaseId: _databaseId,
-      $createdAt: _createdAt,
-      $updatedAt: _updatedAt,
-      $permissions: _permissions,
-      ...novelData
-    } = document;
-
-    const merged = {
-      ...novelData,
-      customFonts: novelData.customFonts || [],
-      locations: novelData.locations || [],
-      timeline: novelData.timeline || [],
-      lore: novelData.lore || [],
-      outlineHierarchy: novelData.outlineHierarchy || [],
-      researchNotes: novelData.researchNotes || []
-    } as NovelProject;
-
-    return await hydrateAssets(merged, storage, config.assetsBucketId);
   } catch (error) {
-    const code = (error as { code?: number })?.code;
-    if (code === 404) return null;
+    if ((error as { code?: number })?.code === 404) return null;
     throw error;
   }
+
+  if (row.ownerId !== userId) {
+    throw new Error('The Appwrite novel row owner does not match the signed-in user.');
+  }
+  if (!row.novelFileId) {
+    throw new Error('The Appwrite novel row has no novelFileId.');
+  }
+
+  const cloudNovel = await loadNovelFile(storage, config.assetsBucketId, row.novelFileId);
+  return hydrateAssets(cloudNovel, storage, config.assetsBucketId);
 }
 
 async function performSaveNovelToAppwrite(
   novel: NovelProject,
   userId: string
 ): Promise<NovelProject> {
-  const { config, databases, storage, sdk } = await getAppwriteServices();
-  let previousDocument: any = null;
+  const { config, tablesDB, storage, sdk } = await getAppwriteServices();
 
+  let previousRow: any = null;
   try {
-    previousDocument = await databases.getDocument({
+    previousRow = await tablesDB.getRow({
       databaseId: config.databaseId,
-      collectionId: config.novelsCollectionId,
-      documentId: userId
+      tableId: config.novelsTableId,
+      rowId: userId
     });
   } catch (error) {
     if ((error as { code?: number })?.code !== 404) throw error;
+  }
+
+  let previousNovel: NovelProject | null = null;
+  if (previousRow?.novelFileId) {
+    try {
+      previousNovel = await loadNovelFile(
+        storage,
+        config.assetsBucketId,
+        previousRow.novelFileId
+      );
+    } catch (error) {
+      console.warn('Could not read the previous Papyrus file for asset cleanup:', error);
+    }
   }
 
   const localNovel: NovelProject = {
     ...novel,
     userId,
     updatedAt: new Date().toISOString(),
-    customFonts: [...(novel.customFonts || [])]
+    customFonts: [...(novel.customFonts || [])],
+    characters: [...(novel.characters || [])],
+    researchNotes: [...(novel.researchNotes || [])]
   };
 
   if (isDataUrl(localNovel.coverImage) && !localNovel.coverImageFileId) {
@@ -340,14 +432,14 @@ async function performSaveNovelToAppwrite(
       : 'jpg';
     localNovel.coverImageFileId = await uploadDataUrl(
       storage, sdk, config.assetsBucketId, userId,
-      localNovel.coverImage, `cover-${Date.now()}.${extension}`
+      localNovel.coverImage, 'cover-' + Date.now() + '.' + extension
     );
   }
 
   localNovel.customFonts = await Promise.all(
     localNovel.customFonts.map(async font => {
       if (!isDataUrl(font.fileData) || font.storageFileId) return font;
-      const fileName = font.fileName || `${font.name || 'custom-font'}.font`;
+      const fileName = font.fileName || (font.name || 'custom-font') + '.font';
       const storageFileId = await uploadDataUrl(
         storage, sdk, config.assetsBucketId, userId, font.fileData!, fileName
       );
@@ -356,90 +448,99 @@ async function performSaveNovelToAppwrite(
   );
 
   localNovel.characters = await Promise.all(
-    (localNovel.characters || []).map(async character => {
+    localNovel.characters.map(async character => {
       if (!isDataUrl(character.avatarUrl) || character.avatarFileId) return character;
       const avatarFileId = await uploadDataUrl(
         storage, sdk, config.assetsBucketId, userId, character.avatarUrl!,
-        `avatar-${character.id || Date.now()}`
+        'avatar-' + (character.id || String(Date.now()))
       );
       return { ...character, avatarFileId };
     })
   );
 
   localNovel.researchNotes = await Promise.all(
-    (localNovel.researchNotes || []).map(async note => {
+    localNovel.researchNotes.map(async note => {
       if (!isDataUrl(note.imageUrl) || note.imageFileId) return note;
       const imageFileId = await uploadDataUrl(
         storage, sdk, config.assetsBucketId, userId, note.imageUrl!,
-        `research-${note.id || Date.now()}`
+        'research-' + (note.id || String(Date.now()))
       );
       return { ...note, imageFileId };
     })
   );
 
-  const cloudNovel = JSON.parse(JSON.stringify(localNovel)) as Record<string, any>;
-  if (isDataUrl(cloudNovel.coverImage) && cloudNovel.coverImageFileId) {
-    delete cloudNovel.coverImage;
+  const cloudNovel = stripInlineAssets(localNovel);
+  const novelBlob = new Blob([JSON.stringify(cloudNovel)], {
+    type: 'application/json'
+  });
+  if (novelBlob.size > MAX_NOVEL_FILE_BYTES) {
+    throw new Error(
+      'This novel file is larger than the Papyrus Storage limit of 50 MB. Reduce embedded content before syncing.'
+    );
   }
-  cloudNovel.customFonts = (cloudNovel.customFonts || []).map((font: Record<string, any>) => {
-    if (isDataUrl(font.fileData) && font.storageFileId) {
-      const { fileData: _fileData, ...metadata } = font;
-      return metadata;
-    }
-    return font;
-  });
-  cloudNovel.characters = (cloudNovel.characters || []).map((character: Record<string, any>) => {
-    if (isDataUrl(character.avatarUrl) && character.avatarFileId) {
-      const { avatarUrl: _avatarUrl, ...metadata } = character;
-      return metadata;
-    }
-    return character;
-  });
-  cloudNovel.researchNotes = (cloudNovel.researchNotes || []).map((note: Record<string, any>) => {
-    if (isDataUrl(note.imageUrl) && note.imageFileId) {
-      const { imageUrl: _imageUrl, ...metadata } = note;
-      return metadata;
-    }
-    return note;
-  });
 
-  const previousIds = assetIds(previousDocument || {});
-  const currentIds = assetIds(localNovel);
-  const permissions = [
-    sdk.Permission.read(sdk.Role.user(userId)),
-    sdk.Permission.update(sdk.Role.user(userId)),
-    sdk.Permission.delete(sdk.Role.user(userId))
-  ];
-  const payload = {
-    ...cloudNovel,
+  const newNovelFileId = await uploadBlob(
+    storage,
+    sdk,
+    config.assetsBucketId,
     userId,
+    novelBlob,
+    'papyrus-novel-' + userId + '-' + Date.now() + '.json'
+  );
+
+  const rowData = {
+    ownerId: userId,
+    novelFileId: newNovelFileId,
     updatedAt: localNovel.updatedAt
   };
+  const rowPermissions = ownerFilePermissions(sdk, userId);
 
-  if (previousDocument) {
-    await databases.updateDocument({
-      databaseId: config.databaseId,
-      collectionId: config.novelsCollectionId,
-      documentId: userId,
-      data: payload,
-      permissions
-    });
-  } else {
-    await databases.createDocument({
-      databaseId: config.databaseId,
-      collectionId: config.novelsCollectionId,
-      documentId: userId,
-      data: payload,
-      permissions
-    });
+  try {
+    if (previousRow) {
+      await tablesDB.updateRow({
+        databaseId: config.databaseId,
+        tableId: config.novelsTableId,
+        rowId: userId,
+        data: rowData,
+        permissions: rowPermissions
+      });
+    } else {
+      await tablesDB.createRow({
+        databaseId: config.databaseId,
+        tableId: config.novelsTableId,
+        rowId: userId,
+        data: rowData,
+        permissions: rowPermissions
+      });
+    }
+  } catch (error) {
+    try {
+      await storage.deleteFile({
+        bucketId: config.assetsBucketId,
+        fileId: newNovelFileId
+      });
+    } catch (cleanupError) {
+      console.warn('Could not clean up an incomplete novel upload:', cleanupError);
+    }
+    throw error;
   }
 
-  const obsoleteIds = previousIds.filter(fileId => !currentIds.includes(fileId));
-  await Promise.all(obsoleteIds.map(async fileId => {
+  // Delete old files only after the row points to the new, successfully uploaded novel.
+  const obsoleteIds = previousNovel
+    ? assetIds(previousNovel).filter(fileId => !assetIds(localNovel).includes(fileId))
+    : [];
+  const filesToDelete = [
+    ...(previousRow?.novelFileId && previousRow.novelFileId !== newNovelFileId
+      ? [previousRow.novelFileId]
+      : []),
+    ...obsoleteIds
+  ];
+
+  await Promise.all(filesToDelete.map(async fileId => {
     try {
       await storage.deleteFile({ bucketId: config.assetsBucketId, fileId });
     } catch (error) {
-      console.warn('Could not remove an obsolete Appwrite asset:', error);
+      console.warn('Could not remove an obsolete Papyrus asset:', error);
     }
   }));
 
@@ -456,7 +557,9 @@ export function saveNovelToAppwrite(
   novel: NovelProject,
   userId: string
 ): Promise<NovelProject> {
-  const operation = appwriteSaveQueue.then(() => performSaveNovelToAppwrite(novel, userId));
+  const operation = appwriteSaveQueue.then(() =>
+    performSaveNovelToAppwrite(novel, userId)
+  );
   appwriteSaveQueue = operation.then(() => undefined, () => undefined);
   return operation;
 }
