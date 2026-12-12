@@ -45,11 +45,7 @@ function readConfig(): AppwriteConfig {
     endpoint: (env.VITE_APPWRITE_ENDPOINT || '').trim().replace(/\/$/, ''),
     projectId: (env.VITE_APPWRITE_PROJECT_ID || '').trim(),
     databaseId: (env.VITE_APPWRITE_DATABASE_ID || '').trim(),
-    novelsTableId: (
-      env.VITE_APPWRITE_NOVELS_TABLE_ID ||
-      env.VITE_APPWRITE_NOVELS_COLLECTION_ID ||
-      ''
-    ).trim(),
+    novelsTableId: (env.VITE_APPWRITE_NOVELS_TABLE_ID || '').trim(),
     assetsBucketId: (env.VITE_APPWRITE_ASSETS_BUCKET_ID || '').trim()
   };
 
