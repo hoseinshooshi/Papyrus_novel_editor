@@ -215,6 +215,12 @@ export default function App() {
           savedNovel.coverImageFileId !== novel.coverImageFileId ||
           savedNovel.customFonts.some((font, index) =>
             font.storageFileId !== novel.customFonts?.[index]?.storageFileId
+          ) ||
+          savedNovel.characters.some((character, index) =>
+            character.avatarFileId !== novel.characters?.[index]?.avatarFileId
+          ) ||
+          savedNovel.researchNotes.some((note, index) =>
+            note.imageFileId !== novel.researchNotes?.[index]?.imageFileId
           );
 
         if (assetsChanged) {
@@ -222,7 +228,9 @@ export default function App() {
             ? {
                 ...current,
                 coverImageFileId: savedNovel.coverImageFileId,
-                customFonts: savedNovel.customFonts
+                customFonts: savedNovel.customFonts,
+                characters: savedNovel.characters,
+                researchNotes: savedNovel.researchNotes
               }
             : current);
         }
