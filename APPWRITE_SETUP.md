@@ -1,99 +1,82 @@
 # Papyrus — Appwrite setup
 
-Papyrus now uses Appwrite for sign-in, novel documents, and uploaded assets. Firebase is no longer imported by the web app. The standalone migration utility is in `migration/`.
+Papyrus uses Appwrite for Google sign-in, novel metadata, novel-file storage, and uploaded assets. The application uses **TablesDB** (available on the free Appwrite plan) and Appwrite Storage. It does not use DocumentsDB or Firebase.
 
-## 1. Create the Appwrite project
+## 1. Existing Appwrite resources
 
-Create an Appwrite Cloud project in the Frankfurt region. Its endpoint should look like:
+The Frankfurt project and its resources are already created:
 
-```text
-https://fra.cloud.appwrite.io/v1
-```
+| Resource | ID |
+| --- | --- |
+| Project | `6b1db7980034d10e0b03` |
+| Endpoint | `https://fra.cloud.appwrite.io/v1` |
+| TablesDB database | `6b1dbc3e0039a98784cc` |
+| TablesDB table | `novels` |
+| Storage bucket | `6b1dbc690018b53ebd44` |
 
-In **Overview → Integrations → Platforms**, add:
-- A Web platform for `localhost` during development.
-- A Web platform for the exact production hostname used by Papyrus.
+The `novels` table has the following columns:
 
-Do not enter a URL path in the platform hostname field.
+- `ownerId` — required varchar(64), unique index.
+- `novelFileId` — required varchar(64), Appwrite Storage file ID for the novel JSON.
+- `updatedAt` — required datetime.
 
-## 2. Configure Google sign-in
+Row Security is enabled. The table grants authenticated users only the table-level `CREATE` permission. Individual rows grant read, update, and delete permissions only to their owner. The row ID is the Appwrite user ID.
 
-In **Auth → Settings → OAuth providers**, enable Google and add the Google OAuth Client ID and Client Secret from Google Cloud Console.
+The `Papyrus` Storage bucket has File Security enabled, encryption and antivirus enabled, a 50,000,000-byte maximum file size, and authenticated-user `CREATE` permission. Each uploaded file receives owner-only read, update, and delete permissions.
 
-Use the redirect/callback URL shown by Appwrite in the Google Cloud OAuth client configuration. Also configure the authorized JavaScript origins for your local and production app domains.
+## 2. How Papyrus stores data
 
-Appwrite handles Papyrus sign-in. Google Drive export uses a separate, user-triggered Google Identity Services token request and needs the same Google OAuth Client ID in `VITE_GOOGLE_OAUTH_CLIENT_ID`. Enable the Google Drive API and allow the `drive.file` scope in the Google OAuth consent configuration.
+The complete novel is JSON and is stored as a private file in the `Papyrus` bucket. The `novels` table stores only the owner ID, novel JSON file ID, and update timestamp. This avoids putting a potentially large manuscript into a database row.
 
-## 3. Create the novel database collection
+Cover images, custom fonts, character avatars, and research-note images are also stored as separate private files. The JSON file keeps their Storage file IDs. On load, Papyrus downloads the files and hydrates them for the editor and export routines.
 
-Create a DocumentsDB database (not TablesDB) and a collection for novel documents.
+The app writes the replacement novel JSON first, updates the owner row to point to it, and only then removes the previous novel JSON file. If the row update fails, the new JSON upload is cleaned up and the previous row remains untouched.
 
-Recommended IDs:
-- Database ID: `papyrus`
-- Collection ID: `novels`
+## 3. Appwrite web platforms
 
-The collection must have:
-- **Document Security enabled**.
-- **Create permission** granted to `Role.users()`.
-- Do not grant collection-wide read, update, or delete access. The app writes individual document permissions for the owning Appwrite user.
+The project already has a Web platform for `localhost` and a Web platform for the Vercel Preview hostname used by the current migration PR.
 
-Papyrus stores one novel document per Appwrite user, with the document ID set to that user's Appwrite ID. The document body keeps the existing novel structure (chapters, characters, outlines, timeline, research notes, and settings), so the editor does not need a destructive schema rewrite.
+Before production sign-in will work, add a Web platform for the exact production hostname in **Overview → Integrations → Platforms**. Enter the hostname only; do not include a scheme, path, or trailing slash.
 
-When using the migration utility, put the actual database and collection IDs in the migration environment file. If you choose a different ID, use that exact ID.
+## 4. Google sign-in
 
-## 4. Create the Storage bucket
+The app starts Google OAuth through Appwrite. The Google provider currently needs credentials before it can be enabled.
 
-Create a bucket with ID `papyrus-assets`.
+In Google Cloud Console, create or select an OAuth 2.0 **Web application** client. Configure the authorized JavaScript origins for the production Papyrus hostname and any local development origins. Add the Appwrite Google callback URL shown by the Appwrite console to the authorized redirect URIs.
 
-Set:
-- **File Security enabled**.
-- **Create permission** granted to `Role.users()`.
-- Do not grant broad bucket-level read access. Papyrus grants read/update/delete permissions to the owner on each uploaded file.
+In Appwrite, open **Auth → Settings → OAuth providers → Google**, enter the Google Client ID and Client Secret, and enable the provider. The client secret must remain in Appwrite and must never be added to Vercel or a `VITE_*` environment variable.
 
-The app moves base64 cover art, uploaded fonts, character avatars, and research-note images to this bucket. It keeps file IDs in the novel document and downloads the assets for the editor and export routines when a novel is loaded.
+Google Drive export is a separate optional feature. If it is needed, set `VITE_GOOGLE_OAUTH_CLIENT_ID` to the same web client ID, enable the Google Drive API, and allow the `drive.file` scope in Google's OAuth consent configuration.
 
-## 5. Configure the web app
+## 5. Environment variables
 
-Copy the root `.env.example` to `.env.local` and fill in:
+The root `.env.example` contains the verified Appwrite project, database, table, and bucket IDs. Copy it to `.env.local` for local development.
 
-```dotenv
-VITE_APPWRITE_ENDPOINT=https://fra.cloud.appwrite.io/v1
-VITE_APPWRITE_PROJECT_ID=YOUR_APPWRITE_PROJECT_ID
-VITE_APPWRITE_DATABASE_ID=YOUR_DATABASE_ID
-VITE_APPWRITE_NOVELS_COLLECTION_ID=YOUR_NOVELS_COLLECTION_ID
-VITE_APPWRITE_ASSETS_BUCKET_ID=YOUR_BUCKET_ID
-VITE_GOOGLE_OAUTH_CLIENT_ID=YOUR_GOOGLE_OAUTH_CLIENT_ID
-```
+Add these variables to the Vercel project for both Preview and Production:
 
-Add the same `VITE_APPWRITE_*` values to the Vercel project environment variables for Preview and Production. Add the Google client ID only if Google Drive export is needed.
+- `VITE_APPWRITE_ENDPOINT`
+- `VITE_APPWRITE_PROJECT_ID`
+- `VITE_APPWRITE_DATABASE_ID`
+- `VITE_APPWRITE_NOVELS_TABLE_ID`
+- `VITE_APPWRITE_ASSETS_BUCKET_ID`
 
-**Never put an Appwrite server API key in a `VITE_*` variable or in browser code.** The app uses user sessions and file/document permissions. The one-time migration script uses a server API key from a local, ignored `.env` file.
+Set `VITE_GOOGLE_OAUTH_CLIENT_ID` only if Google Drive export is required. After changing Vercel environment variables, redeploy the relevant environment.
 
-The Appwrite Web SDK is loaded from the official, version-pinned Appwrite CDN at runtime. No Appwrite secret is bundled into the application.
+Never put an Appwrite server API key in browser code or any `VITE_*` variable. The web app uses the signed-in user's Appwrite session and per-user permissions.
 
-## 6. Migrate existing Firebase accounts and novels
+## 6. Local drafts and sync
 
-Read [migration/README.md](migration/README.md) and run the migration utility. The current Firebase data model is `novels/{firebaseUid}`, with the novel stored as a single top-level document.
+Papyrus keeps an offline local copy in `localStorage`. It reads both `khabar_qalam_novel_v2` and `papyrus_novel_v3`, then writes to `papyrus_novel_v3`. A successful Appwrite sign-in loads the user's cloud novel; if no row exists, the local draft is ready to sync.
 
-The Appwrite Firebase migration guide states that OAuth users must re-authenticate and that only top-level Firestore documents are migrated automatically. Papyrus uses Google OAuth, so the included migration utility instead matches Firebase users to Appwrite users by email, rewrites the document ID to the new Appwrite user ID, and uploads embedded base64 assets to Appwrite Storage.
+## 7. Manual smoke tests still required
 
-Every existing user must sign in to the new Appwrite-powered Papyrus once before running the migration utility. Users who have not signed in yet are reported as skipped; run the utility again after they have signed in.
+- Add the production hostname as a Web platform.
+- Configure Google OAuth credentials and verify the sign-in flow.
+- Set the Vercel environment variables and deploy a fresh Preview.
+- Sign in, create or edit a chapter, wait for the cloud sync status, refresh, and confirm the chapter remains.
+- Add a cover image, a custom font, a character avatar, and a research-note image; refresh and confirm they reload.
+- Sign out and confirm the local draft remains.
+- Test with a second Google account and confirm it cannot read or modify the first user's row or files.
+- Test DOCX, PDF, EPUB, and Kindle exports.
 
-Do not delete the Firebase project or revoke its service account access until the migrated records and exported files have been verified in Appwrite.
-
-## 7. Smoke-test checklist
-
-- [ ] App loads with no Appwrite session and local drafts remain accessible.
-- [ ] Google sign-in returns to Papyrus and displays the account.
-- [ ] Existing novel loads from the Appwrite collection.
-- [ ] Editing a chapter syncs after the debounce interval.
-- [ ] A new cover is uploaded to Storage and remains visible after refresh.
-- [ ] A custom font remains usable after refresh and in exports.
-- [ ] Character avatars and research-note images remain visible after refresh.
-- [ ] Sign-out removes the Appwrite session without deleting the local draft.
-- [ ] A second user cannot read or modify the first user's novel or files.
-- [ ] Google Drive export works after the separate consent step, if enabled.
-
-## Important implementation detail
-
-Papyrus still stores a local offline copy in `localStorage`. It reads both the older `khabar_qalam_novel_v2` key and the current `papyrus_novel_v3` key, then writes to `papyrus_novel_v3`. Appwrite becomes the cloud source after a successful sign-in and sync.
+The Appwrite project setup can be inspected independently of Vercel. The actual browser sign-in and sync cannot be fully verified until Google credentials and the Vercel variables are configured.
