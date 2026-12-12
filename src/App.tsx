@@ -136,16 +136,22 @@ export default function App() {
         setCurrentUser(user);
         try {
           const cloudNovel = await loadNovelFromAppwrite(user.$id);
-          if (!cancelled && cloudNovel) {
+          if (cancelled) return;
+
+          if (cloudNovel) {
             setNovel(cloudNovel);
             if (cloudNovel.chapters[0]) setActiveChapterId(cloudNovel.chapters[0].id);
             setSyncStatus('Synced with Appwrite');
-          } else if (!cancelled) {
+          } else {
             setSyncStatus('Local draft ready to sync');
           }
+
+          // Enable writes only after the cloud read succeeded (or returned 404).
+          setCloudReady(true);
         } catch (loadError) {
           console.error('Appwrite novel load error:', loadError);
           if (!cancelled) setSyncStatus('Appwrite load error');
+          // Keep cloudReady false to avoid overwriting data after a failed read.
         }
       } catch (error) {
         const code = (error as { code?: number })?.code;
@@ -156,7 +162,6 @@ export default function App() {
           setCurrentUser(null);
           setSyncStatus('Local storage active');
         }
-      } finally {
         if (!cancelled) setCloudReady(true);
       }
     };
