@@ -193,7 +193,9 @@ async function uploadDataUrl(
 function assetIds(novel: Partial<NovelProject>): string[] {
   return [
     novel.coverImageFileId,
-    ...(novel.customFonts || []).map(font => font.storageFileId)
+    ...(novel.customFonts || []).map(font => font.storageFileId),
+    ...(novel.characters || []).map(character => character.avatarFileId),
+    ...(novel.researchNotes || []).map(note => note.imageFileId)
   ].filter((value): value is string => Boolean(value));
 }
 
@@ -233,6 +235,34 @@ async function hydrateAssets(
       } catch (error) {
         console.warn(`Could not download custom font "${font.name}" from Appwrite Storage:`, error);
         return font;
+      }
+    })
+  );
+
+  hydrated.characters = await Promise.all(
+    (hydrated.characters || []).map(async character => {
+      if (!character.avatarFileId || character.avatarUrl) return character;
+      try {
+        const result = await storage.getFileDownload({ bucketId, fileId: character.avatarFileId });
+        const blob = result instanceof Blob ? result : new Blob([result]);
+        return { ...character, avatarUrl: await blobToDataUrl(blob) };
+      } catch (error) {
+        console.warn(`Could not download avatar for "${character.name}" from Appwrite Storage:`, error);
+        return character;
+      }
+    })
+  );
+
+  hydrated.researchNotes = await Promise.all(
+    (hydrated.researchNotes || []).map(async note => {
+      if (!note.imageFileId || note.imageUrl) return note;
+      try {
+        const result = await storage.getFileDownload({ bucketId, fileId: note.imageFileId });
+        const blob = result instanceof Blob ? result : new Blob([result]);
+        return { ...note, imageUrl: await blobToDataUrl(blob) };
+      } catch (error) {
+        console.warn(`Could not download image for research note "${note.title}" from Appwrite Storage:`, error);
+        return note;
       }
     })
   );
@@ -323,6 +353,28 @@ export async function saveNovelToAppwrite(
     })
   );
 
+  localNovel.characters = await Promise.all(
+    (localNovel.characters || []).map(async character => {
+      if (!isDataUrl(character.avatarUrl) || character.avatarFileId) return character;
+      const avatarFileId = await uploadDataUrl(
+        storage, sdk, config.assetsBucketId, userId, character.avatarUrl!,
+        `avatar-${character.id || Date.now()}`
+      );
+      return { ...character, avatarFileId };
+    })
+  );
+
+  localNovel.researchNotes = await Promise.all(
+    (localNovel.researchNotes || []).map(async note => {
+      if (!isDataUrl(note.imageUrl) || note.imageFileId) return note;
+      const imageFileId = await uploadDataUrl(
+        storage, sdk, config.assetsBucketId, userId, note.imageUrl!,
+        `research-${note.id || Date.now()}`
+      );
+      return { ...note, imageFileId };
+    })
+  );
+
   const cloudNovel = JSON.parse(JSON.stringify(localNovel)) as Record<string, any>;
   if (isDataUrl(cloudNovel.coverImage) && cloudNovel.coverImageFileId) {
     delete cloudNovel.coverImage;
@@ -333,6 +385,20 @@ export async function saveNovelToAppwrite(
       return metadata;
     }
     return font;
+  });
+  cloudNovel.characters = (cloudNovel.characters || []).map((character: Record<string, any>) => {
+    if (isDataUrl(character.avatarUrl) && character.avatarFileId) {
+      const { avatarUrl: _avatarUrl, ...metadata } = character;
+      return metadata;
+    }
+    return character;
+  });
+  cloudNovel.researchNotes = (cloudNovel.researchNotes || []).map((note: Record<string, any>) => {
+    if (isDataUrl(note.imageUrl) && note.imageFileId) {
+      const { imageUrl: _imageUrl, ...metadata } = note;
+      return metadata;
+    }
+    return note;
   });
 
   const previousIds = assetIds(previousDocument || {});
