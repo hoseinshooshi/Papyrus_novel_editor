@@ -35,7 +35,7 @@ declare global {
   }
 }
 
-const APPWRITE_SDK_URL = 'https://cdn.jsdelivr.net/npm/appwrite@30.1.0/dist/iife/sdk.js';
+const APPWRITE_SDK_URL = 'https://sdk.appwrite.io/web/30.1.0/sdk.min.js';
 let sdkLoadPromise: Promise<AppwriteSdk> | null = null;
 
 function readConfig(): AppwriteConfig {
