@@ -60,7 +60,7 @@ Add these variables to the Vercel project for both Preview and Production:
 - `VITE_APPWRITE_NOVELS_TABLE_ID`
 - `VITE_APPWRITE_ASSETS_BUCKET_ID`
 
-Set `VITE_GOOGLE_OAUTH_CLIENT_ID` only if Google Drive export is required. After changing Vercel environment variables, redeploy the relevant environment.
+Set `VITE_GOOGLE_OAUTH_CLIENT_ID` to the existing Google Web OAuth Client ID only if Google Drive export is required. After changing Vercel environment variables, redeploy the relevant environment.
 
 Never put an Appwrite server API key in browser code or any `VITE_*` variable. The web app uses the signed-in user's Appwrite session and per-user permissions.
 
