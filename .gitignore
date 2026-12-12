@@ -6,7 +6,3 @@ coverage/
 *.log
 .env*
 !.env.example
-
-# Private Firebase migration credentials
-*.service-account.json
-firebase-service-account.json
