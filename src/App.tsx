@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { AppwriteUser, getAppwriteServices, isAppwriteConfigured, loadNovelFromAppwrite, saveNovelToAppwrite, signOutFromAppwrite, startGoogleSignIn } from './lib/appwrite';
+import { getAppwriteServices, isAppwriteConfigured, loadNovelFromAppwrite, saveNovelToAppwrite, signOutFromAppwrite, startGoogleSignIn } from './lib/appwrite';
+import type { AppwriteUser } from './lib/appwrite';
 import { NovelProject, LookupDefinition, CustomFont, NovelChapter } from './types/novel';
 import { INITIAL_NOVEL, BUILT_IN_FONTS } from './lib/initialData';
 import { exportToDocx, exportToPdf, exportToEpub, exportToKindle, downloadBlob } from './lib/exportUtils';
