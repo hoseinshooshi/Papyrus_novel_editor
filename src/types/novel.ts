@@ -68,6 +68,7 @@ export interface CharacterProfile {
   relationships: CharacterRelationship[];
   tags?: string[];
   avatarUrl?: string;
+  avatarFileId?: string;
   customFields?: { label: string; value: string }[];
 }
 
@@ -116,6 +117,7 @@ export interface ResearchNote {
   content: string;
   sourceUrl?: string;
   imageUrl?: string;
+  imageFileId?: string;
   createdAt: string;
 }
 
@@ -123,7 +125,8 @@ export interface CustomFont {
   name: string;
   fontFamily: string;
   url?: string; // external webfont URL or base64 data URI
-  fileData?: string; // base64 data for uploaded TTF/OTF/WOFF
+  fileData?: string; // locally cached data URL for uploaded TTF/OTF/WOFF
+  storageFileId?: string; // Appwrite Storage file ID
   fileName?: string;
   format?: 'truetype' | 'opentype' | 'woff' | 'woff2';
   isCustom: boolean;
@@ -139,7 +142,8 @@ export interface NovelProject {
   genre: string;
   logline: string;
   dailyGoal: number; // default e.g. 1000 words
-  coverImage?: string; // data URL or image link
+  coverImage?: string; // locally cached data URL or external image link
+  coverImageFileId?: string; // Appwrite Storage file ID
   customFonts: CustomFont[];
   activeFont: string;
   fontSize: number; // in px or pt (e.g. 18)
