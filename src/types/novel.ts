@@ -161,8 +161,6 @@ export interface NovelProject {
   researchNotes: ResearchNote[];
   createdAt: string;
   updatedAt: string;
-  lastSyncedToDrive?: string;
-  driveFileId?: string;
 }
 
 export interface LookupDefinition {

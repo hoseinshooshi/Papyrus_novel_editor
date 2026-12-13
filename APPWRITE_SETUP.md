@@ -46,8 +46,6 @@ In Google Cloud Console, create or select an OAuth 2.0 **Web application** clien
 
 In Appwrite, open **Auth → Settings → OAuth providers → Google**, enter the Google Client ID and Client Secret, and enable the provider. The client secret must remain in Appwrite and must never be added to Vercel or a `VITE_*` environment variable.
 
-Google Drive export is a separate optional feature. If it is needed, set `VITE_GOOGLE_OAUTH_CLIENT_ID` to the same web client ID, enable the Google Drive API, and allow the `drive.file` scope in Google's OAuth consent configuration.
-
 ## 5. Environment variables
 
 The root `.env.example` contains the verified Appwrite project, database, table, and bucket IDs. Copy it to `.env.local` for local development.
@@ -59,8 +57,6 @@ Add these variables to the Vercel project for both Preview and Production:
 - `VITE_APPWRITE_DATABASE_ID`
 - `VITE_APPWRITE_NOVELS_TABLE_ID`
 - `VITE_APPWRITE_ASSETS_BUCKET_ID`
-
-Set `VITE_GOOGLE_OAUTH_CLIENT_ID` to the existing Google Web OAuth Client ID only if Google Drive export is required. After changing Vercel environment variables, redeploy the relevant environment.
 
 Never put an Appwrite server API key in browser code or any `VITE_*` variable. The web app uses the signed-in user's Appwrite session and per-user permissions.
 
