@@ -506,7 +506,7 @@ export default function App() {
             {isExportMenuOpen && (
               <div
                 dir={novel.language === 'fa' ? 'rtl' : 'ltr'}
-                className="absolute top-full end-0 mt-1 z-50 bg-card border border-border shadow-xl rounded-lg p-1.5 w-52 max-w-[calc(100vw-1.5rem)] text-xs animate-in fade-in space-y-1"
+                className="absolute top-full end-0 mt-1 z-50 bg-card border border-border shadow-xl rounded-lg p-1.5 w-52 max-w-[calc(100vw_-_1.5rem)] text-xs animate-in fade-in space-y-1"
               >
                 <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground border-b border-border/60">
                   {novel.language === 'fa' ? 'فرمت‌های خروجی کتاب' : 'E-Book & Print Exports'}
@@ -643,25 +643,25 @@ export default function App() {
       <div className="flex w-full lg:hidden flex-wrap justify-center gap-1.5 border-b border-border bg-card px-2 py-2 sm:px-3 text-xs">
         <button
           onClick={() => setActiveTab('editor')}
-          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'editor' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%_-_0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'editor' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'نوشتن' : 'Editor'}
         </button>
         <button
           onClick={() => setActiveTab('outline')}
-          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'outline' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%_-_0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'outline' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'پیرنگ' : 'Outline'}
         </button>
         <button
           onClick={() => setActiveTab('hub')}
-          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'hub' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%_-_0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'hub' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'جهان‌سازی' : 'World Hub'}
         </button>
         <button
           onClick={() => setActiveTab('research')}
-          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'research' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%_-_0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'research' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'پژوهش' : 'Research'}
         </button>
