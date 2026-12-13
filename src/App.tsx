@@ -20,6 +20,7 @@ import { DefinitionPopup } from './components/DefinitionPopup';
 import { CharacterSynopsisPopup } from './components/CharacterSynopsisPopup';
 
 import { PapyrusLogo } from './components/PapyrusLogo';
+import { DesktopRequiredScreen, LoginScreen, PapyrusLoadingScreen } from './components/EntryScreens';
 
 // Icons
 import {
@@ -44,10 +45,21 @@ import {
   Compass
 } from 'lucide-react';
 
+const isMobileOrSmallTouchViewport = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const hasCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const shortestSide = Math.min(window.innerWidth, window.innerHeight);
+  return window.innerWidth < 480 || (hasCoarsePointer && shortestSide < 560);
+};
+
 export default function App() {
   // Appwrite authentication
   const [currentUser, setCurrentUser] = useState<AppwriteUser | null>(null);
   const [cloudReady, setCloudReady] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [isMobileViewport, setIsMobileViewport] = useState(isMobileOrSmallTouchViewport);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
@@ -115,14 +127,34 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // Restore the Appwrite session and load the signed-in user's novel.
+  // Track small touch-first viewports before starting any authentication work.
   useEffect(() => {
+    const updateViewport = () => setIsMobileViewport(isMobileOrSmallTouchViewport());
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+    };
+  }, []);
+
+  // Restore the Appwrite session only after confirming that the viewport is suitable.
+  useEffect(() => {
+    if (isMobileViewport) {
+      setIsAuthLoading(false);
+      return;
+    }
+
     let cancelled = false;
+    setIsAuthLoading(true);
+    setAuthError(null);
 
     const restoreSession = async () => {
       if (!isAppwriteConfigured()) {
-        setSyncStatus('Local storage active');
-        setCloudReady(true);
+        setCurrentUser(null);
+        setCloudReady(false);
+        setAuthError('Appwrite is not configured. Add the required VITE_APPWRITE environment variables before enabling sign-in.');
+        setIsAuthLoading(false);
         return;
       }
 
@@ -146,21 +178,28 @@ export default function App() {
 
           // Enable writes only after the cloud read succeeded (or returned 404).
           setCloudReady(true);
+          setIsAuthLoading(false);
         } catch (loadError) {
           console.error('Appwrite novel load error:', loadError);
-          if (!cancelled) setSyncStatus('Appwrite load error');
-          // Keep cloudReady false to avoid overwriting data after a failed read.
+          if (!cancelled) {
+            setSyncStatus('Appwrite load error');
+            // Keep cloudReady false to avoid overwriting data after a failed read.
+            setIsAuthLoading(false);
+          }
         }
       } catch (error) {
+        if (cancelled) return;
         const code = (error as { code?: number })?.code;
         if (code !== 401) {
           console.error('Appwrite session restore error:', error);
-          if (!cancelled) setSyncStatus('Appwrite connection error');
-        } else if (!cancelled) {
+          setAuthError(error instanceof Error ? error.message : 'Could not verify your Appwrite session.');
+          setSyncStatus('Appwrite connection error');
+        } else {
           setCurrentUser(null);
-          setSyncStatus('Local storage active');
+          setCloudReady(false);
+          setSyncStatus('Sign in required');
         }
-        if (!cancelled) setCloudReady(true);
+        setIsAuthLoading(false);
       }
     };
 
@@ -168,10 +207,12 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isMobileViewport]);
 
-  // Save locally first, then synchronize to Appwrite after a short debounce.
+  // Persist and synchronize manuscript data only for an authenticated user.
   useEffect(() => {
+    if (!currentUser) return;
+
     localStorage.setItem('papyrus_novel_v3', JSON.stringify(novel));
 
     // Inject locally cached custom font data for the editor and export tools.
@@ -205,10 +246,7 @@ export default function App() {
       }
     });
 
-    if (!currentUser || !cloudReady) {
-      if (!currentUser) setSyncStatus('Local storage active');
-      return;
-    }
+    if (!cloudReady) return;
 
     setSyncStatus('Syncing to Appwrite...');
     const timer = window.setTimeout(async () => {
@@ -247,13 +285,21 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [novel, currentUser, cloudReady]);
 
-  // Sign in through Appwrite's Google OAuth provider.
+  // Sign in through Appwrite's existing Google OAuth provider.
   const handleSignIn = async () => {
+    if (!isAppwriteConfigured()) {
+      setAuthError('Appwrite is not configured. Sign-in is unavailable until the required environment variables are added.');
+      return;
+    }
+
+    setIsSigningIn(true);
+    setAuthError(null);
     try {
       await startGoogleSignIn();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Appwrite authentication error';
-      showToast(message, 'error');
+      setAuthError(message);
+      setIsSigningIn(false);
     }
   };
 
@@ -261,7 +307,7 @@ export default function App() {
     try {
       await signOutFromAppwrite();
       setCurrentUser(null);
-      setCloudReady(true);
+      setCloudReady(false);
       showToast(novel.language === 'fa' ? 'از حساب کاربری خارج شدید' : 'Signed out', 'info');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sign out failed';
@@ -359,6 +405,22 @@ export default function App() {
   const currentChapterWordCount = activeChapter?.wordCount || 0;
   const currentChapterGoal = activeChapter?.targetWordCount || novel.dailyGoal || 1500;
   const currentChapterProgress = Math.min(100, Math.round((currentChapterWordCount / currentChapterGoal) * 100));
+
+  // Screen-size check has priority over authentication; no workspace is rendered on phones.
+  if (isMobileViewport) return <DesktopRequiredScreen />;
+
+  if (isAuthLoading) return <PapyrusLoadingScreen />;
+
+  if (!currentUser) {
+    return (
+      <LoginScreen
+        onSignIn={handleSignIn}
+        isSigningIn={isSigningIn}
+        canSignIn={isAppwriteConfigured()}
+        error={authError}
+      />
+    );
+  }
 
   return (
     <div
