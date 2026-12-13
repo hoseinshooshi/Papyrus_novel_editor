@@ -31,6 +31,7 @@ export const BookFormatSettingsModal: React.FC<BookFormatSettingsModalProps> = (
       onUpdateNovel(prev => ({
         ...prev,
         coverImage: dataUrl,
+        coverImageFileId: undefined,
         updatedAt: new Date().toISOString()
       }));
     };
@@ -76,6 +77,7 @@ export const BookFormatSettingsModal: React.FC<BookFormatSettingsModalProps> = (
                       onUpdateNovel(prev => ({
                         ...prev,
                         coverImage: undefined,
+                        coverImageFileId: undefined,
                         updatedAt: new Date().toISOString()
                       }))
                     }
