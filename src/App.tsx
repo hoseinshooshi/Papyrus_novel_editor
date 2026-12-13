@@ -4,7 +4,6 @@ import type { AppwriteUser } from './lib/appwrite';
 import { NovelProject, LookupDefinition, CustomFont, NovelChapter } from './types/novel';
 import { INITIAL_NOVEL, BUILT_IN_FONTS } from './lib/initialData';
 import { exportToDocx, exportToPdf, exportToEpub, exportToKindle, downloadBlob } from './lib/exportUtils';
-import { requestGoogleDriveAccessToken, uploadToGoogleDrive } from './lib/driveService';
 import { lookupWordDefinition } from './lib/dictionaryService';
 
 // Components
@@ -30,7 +29,6 @@ import {
   Layers,
   Sparkles,
   Download,
-  UploadCloud,
   Eye,
   Settings,
   Globe,
@@ -47,9 +45,8 @@ import {
 } from 'lucide-react';
 
 export default function App() {
-  // Appwrite authentication and optional Google Drive authorization
+  // Appwrite authentication
   const [currentUser, setCurrentUser] = useState<AppwriteUser | null>(null);
-  const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
   const [cloudReady, setCloudReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string>('Draft saved');
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
@@ -264,62 +261,11 @@ export default function App() {
     try {
       await signOutFromAppwrite();
       setCurrentUser(null);
-      setGoogleAccessToken(null);
       setCloudReady(true);
       showToast(novel.language === 'fa' ? 'از حساب کاربری خارج شدید' : 'Signed out', 'info');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sign out failed';
       showToast(message, 'error');
-    }
-  };
-
-  // Upload to Google Drive using a separate, user-triggered Google OAuth grant.
-  const handleUploadDrive = async () => {
-    if (!currentUser) {
-      await handleSignIn();
-      return;
-    }
-
-    try {
-      let accessToken = googleAccessToken;
-      if (!accessToken) {
-        const env = import.meta.env as unknown as Record<string, string | undefined>;
-        accessToken = await requestGoogleDriveAccessToken(env.VITE_GOOGLE_OAUTH_CLIENT_ID || '');
-        setGoogleAccessToken(accessToken);
-      }
-
-      showToast(novel.language === 'fa' ? 'در حال بارگذاری در گوگل درایو...' : 'Uploading to Google Drive...', 'loading');
-      setSyncStatus('Uploading to Google Drive...');
-      const docxBlob = await exportToDocx(novel);
-      const safeName = `${novel.title.replace(/[^a-zA-Z0-9_\\u0600-\\u06FF-]/g, '_')}_Manuscript.docx`;
-      const result = await uploadToGoogleDrive(
-        accessToken,
-        safeName,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        docxBlob
-      );
-
-      if (result.success) {
-        setSyncStatus('Uploaded to Google Drive!');
-        setNovel(prev => ({
-          ...prev,
-          lastSyncedToDrive: new Date().toISOString(),
-          driveFileId: result.fileId
-        }));
-        showToast(
-          novel.language === 'fa'
-            ? `دست‌نویس با موفقیت در گوگل درایو ذخیره شد (${safeName})`
-            : `Manuscript saved to Google Drive (${safeName})`,
-          'saved'
-        );
-      } else {
-        throw new Error(result.error);
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Google Drive upload failed';
-      console.error('Drive upload failed:', err);
-      showToast(message, 'error');
-      setSyncStatus('Drive upload failed');
     }
   };
 
@@ -534,7 +480,7 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Right Tools: Preview, Drive, Export, Auth, Theme */}
+        {/* Right Tools: Preview, Export, Auth, Theme */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Quick Layout Preview */}
           <button
@@ -544,16 +490,6 @@ export default function App() {
           >
             <Eye className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">{novel.language === 'fa' ? 'پیش‌نمایش کتاب' : 'Book Preview'}</span>
-          </button>
-
-          {/* Google Drive Upload */}
-          <button
-            onClick={handleUploadDrive}
-            className="px-2.5 py-1.5 rounded bg-primary text-primary-foreground text-xs flex items-center gap-1.5 hover:opacity-90 transition cursor-pointer font-medium shadow-xs"
-            title="Sync & Upload Manuscript to Google Drive"
-          >
-            <UploadCloud className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Drive</span>
           </button>
 
           {/* Multi-Format Export Dropdown (PDF, Word, EPUB, Kindle) */}
