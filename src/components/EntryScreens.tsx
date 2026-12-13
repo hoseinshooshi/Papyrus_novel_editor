@@ -26,7 +26,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     />
     <section className="relative z-10 w-full max-w-[540px] rounded-[26px] border border-[#ded5c4] bg-[#fffcf5] px-7 py-9 shadow-[0_18px_55px_rgba(74,63,53,0.12)] sm:px-10 sm:py-11">
       <div className="flex items-center justify-center gap-3">
-        <PapyrusLogo size="md" variant="light" />
+        <PapyrusLogo size="sm" variant="light" />
         <div className="min-w-0">
           <h1 className="font-serif text-[25px] font-bold leading-none tracking-[0.12em] text-[#2c251d]">
             PAPYRUS
@@ -116,7 +116,7 @@ export const DesktopRequiredScreen: React.FC = () => (
   <main className="flex min-h-screen w-full items-center justify-center bg-[#f5f1e6] px-6 py-12 text-[#4a3f35]">
     <section className="w-full max-w-[520px] rounded-[26px] border border-[#ded5c4] bg-[#fffcf5] px-7 py-10 text-center shadow-[0_18px_55px_rgba(74,63,53,0.12)] sm:px-10">
       <div className="flex justify-center">
-        <PapyrusLogo size="md" variant="light" />
+        <PapyrusLogo size="sm" variant="light" />
       </div>
       <div className="mx-auto mt-8 flex h-24 w-24 items-center justify-center rounded-3xl border border-[#e3d8c6] bg-[#f2ecdf]">
         <Laptop className="h-12 w-12 stroke-[1.35] text-[#947b5c]" />
@@ -140,7 +140,7 @@ export const DesktopRequiredScreen: React.FC = () => (
 export const PapyrusLoadingScreen: React.FC = () => (
   <main className="flex min-h-screen w-full items-center justify-center bg-[#f5f1e6] text-[#4a3f35]">
     <div className="flex flex-col items-center gap-4">
-      <PapyrusLogo size="md" variant="light" motion="loading" />
+      <PapyrusLogo size="sm" variant="light" motion="loading" />
       <p className="text-sm text-[#8d806e]">Checking your secure Papyrus session…</p>
     </div>
   </main>
