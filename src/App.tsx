@@ -366,9 +366,9 @@ export default function App() {
       className="flex flex-col h-screen w-screen bg-background text-foreground overflow-hidden font-sans"
     >
       {/* Primary Top Header Bar with Persistent Progress & Word Tracker */}
-      <header className="h-14 border-b border-border bg-card flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-xs z-30">
+      <header className="min-h-14 w-full border-b border-border bg-card flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:px-6 shrink-0 shadow-xs z-30">
         {/* Left Brand & Novel Selector with Papyrus Logo */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-[250px] items-center gap-2 sm:gap-3">
           <div
             className="group cursor-pointer flex items-center gap-2"
             onClick={() => setActiveTab('editor')}
@@ -378,7 +378,7 @@ export default function App() {
               size="sm"
               variant="adaptive"
             />
-            <div className="hidden sm:flex flex-col">
+            <div className="flex min-w-0 flex-col">
               <div className="flex items-center gap-1.5 leading-none">
                 <span className="font-serif font-bold text-sm tracking-wide text-foreground">
                   Papyrus
@@ -387,22 +387,22 @@ export default function App() {
                   {novel.language === 'fa' ? 'رمان' : 'Studio'}
                 </span>
               </div>
-              <span className="text-[10px] text-muted-foreground font-serif italic">
+              <span className="hidden sm:block text-[10px] text-muted-foreground font-serif italic">
                 {novel.language === 'fa' ? 'استودیو نگارش' : 'Novelist Suite'}
               </span>
             </div>
           </div>
 
-          <div className="border-l border-border pl-3">
+          <div className="min-w-0 border-s border-border ps-3">
             <div className="flex items-center gap-2">
               <h1 className="font-serif font-bold text-sm tracking-tight text-foreground truncate max-w-[120px] sm:max-w-xs">
                 {novel.title}
               </h1>
             </div>
-            <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+            <div className="min-w-0 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="truncate max-w-[85px]">{novel.author}</span>
               <span>•</span>
-              <span className="inline-flex items-center gap-1 font-mono text-[10px]">
+              <span className="inline-flex min-w-0 max-w-[135px] items-center gap-1 truncate font-mono text-[10px] sm:max-w-none">
                 {syncStatus}
               </span>
             </div>
@@ -410,7 +410,7 @@ export default function App() {
         </div>
 
         {/* Persistent Word Count & Progress Indicator for Current Chapter */}
-        <div className="flex items-center gap-2 bg-muted/60 border border-border px-3 py-1 rounded-md shadow-2xs">
+        <div className="flex shrink-0 items-center gap-2 bg-muted/60 border border-border px-2.5 sm:px-3 py-1 rounded-md shadow-2xs">
           <Target className="w-3.5 h-3.5 text-primary" />
           <div className="flex flex-col">
             <div className="flex items-center justify-between gap-3 text-[11px] font-mono leading-tight">
@@ -430,10 +430,10 @@ export default function App() {
         </div>
 
         {/* Center Tabs: Editor, Outlining, Character & World Hub, Research */}
-        <nav className="hidden lg:flex items-center gap-1 bg-muted/60 p-1 rounded-md border border-border/80">
+        <nav className="hidden lg:flex min-w-0 max-w-full flex-wrap items-center justify-center gap-1 bg-muted/60 p-1 rounded-md border border-border/80">
           <button
             onClick={() => setActiveTab('editor')}
-            className={`px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-9 px-2 xl:px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'editor'
                 ? 'bg-card text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -445,7 +445,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveTab('outline')}
-            className={`px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-9 px-2 xl:px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'outline'
                 ? 'bg-card text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -457,7 +457,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveTab('hub')}
-            className={`px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-9 px-2 xl:px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'hub'
                 ? 'bg-card text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -469,7 +469,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveTab('research')}
-            className={`px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-9 px-2 xl:px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'research'
                 ? 'bg-card text-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground'
@@ -481,11 +481,11 @@ export default function App() {
         </nav>
 
         {/* Right Tools: Preview, Export, Auth, Theme */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {/* Quick Layout Preview */}
           <button
             onClick={() => setIsPreviewOpen(true)}
-            className="px-2.5 py-1.5 rounded bg-muted hover:bg-muted/80 text-foreground border border-border text-xs flex items-center gap-1.5 transition cursor-pointer font-medium"
+            className="min-h-9 min-w-9 px-2.5 py-1.5 rounded bg-muted hover:bg-muted/80 text-foreground border border-border text-xs flex items-center gap-1.5 transition cursor-pointer font-medium"
             title="Preview Book Layout Before Export"
           >
             <Eye className="w-3.5 h-3.5 text-primary" />
@@ -496,7 +496,7 @@ export default function App() {
           <div className="relative">
             <button
               onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
-              className="px-2.5 py-1.5 rounded bg-muted hover:bg-muted/80 text-foreground border border-border text-xs flex items-center gap-1.5 transition cursor-pointer font-medium"
+              className="min-h-9 min-w-9 px-2.5 py-1.5 rounded bg-muted hover:bg-muted/80 text-foreground border border-border text-xs flex items-center gap-1.5 transition cursor-pointer font-medium"
               title="Export Novel Formats"
             >
               <Download className="w-3.5 h-3.5 text-primary" />
@@ -506,7 +506,7 @@ export default function App() {
             {isExportMenuOpen && (
               <div
                 dir={novel.language === 'fa' ? 'rtl' : 'ltr'}
-                className="absolute top-full right-0 mt-1 z-50 bg-card border border-border shadow-xl rounded-lg p-1.5 w-52 text-xs animate-in fade-in space-y-1"
+                className="absolute top-full end-0 mt-1 z-50 bg-card border border-border shadow-xl rounded-lg p-1.5 w-52 max-w-[calc(100vw-1.5rem)] text-xs animate-in fade-in space-y-1"
               >
                 <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground border-b border-border/60">
                   {novel.language === 'fa' ? 'فرمت‌های خروجی کتاب' : 'E-Book & Print Exports'}
@@ -517,7 +517,7 @@ export default function App() {
                     setIsExportMenuOpen(false);
                     handleExportPdf();
                   }}
-                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                  className="w-full text-start px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
                 >
                   <span className="w-6 h-6 rounded bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px]">
                     PDF
@@ -537,7 +537,7 @@ export default function App() {
                     setIsExportMenuOpen(false);
                     handleExportDocx();
                   }}
-                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                  className="w-full text-start px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
                 >
                   <span className="w-6 h-6 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-[10px]">
                     DOC
@@ -557,7 +557,7 @@ export default function App() {
                     setIsExportMenuOpen(false);
                     handleExportEpub();
                   }}
-                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                  className="w-full text-start px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
                 >
                   <span className="w-6 h-6 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-[10px]">
                     EPUB
@@ -577,7 +577,7 @@ export default function App() {
                     setIsExportMenuOpen(false);
                     handleExportKindle();
                   }}
-                  className="w-full text-left px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
+                  className="w-full text-start px-2 py-1.5 rounded hover:bg-muted transition flex items-center gap-2 cursor-pointer"
                 >
                   <span className="w-6 h-6 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-[10px]">
                     KDP
@@ -598,7 +598,7 @@ export default function App() {
           {/* Book Format Settings */}
           <button
             onClick={() => setIsSettingsOpen(true)}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+            className="min-h-9 min-w-9 p-2 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
             title="Book Cover & Layout Settings"
           >
             <Settings className="w-4 h-4" />
@@ -607,7 +607,7 @@ export default function App() {
           {/* Dark Mode */}
           <button
             onClick={() => setIsDarkMode(!isDarkMode)}
-            className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+            className="min-h-9 min-w-9 p-2 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
             title="Toggle Day / Night Writing Atmosphere"
           >
             {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -615,13 +615,13 @@ export default function App() {
 
           {/* Sign In / User Profile */}
           {currentUser ? (
-            <div className="flex items-center gap-2 pl-1 border-l border-border">
+            <div className="flex items-center gap-2 ps-2 border-s border-border">
               <span className="text-xs text-foreground font-medium hidden md:inline truncate max-w-[90px]">
                 {currentUser.name || currentUser.email?.split('@')[0]}
               </span>
               <button
                 onClick={handleSignOut}
-                className="p-1.5 text-muted-foreground hover:text-destructive transition cursor-pointer"
+                className="min-h-9 min-w-9 p-2 text-muted-foreground hover:text-destructive transition cursor-pointer"
                 title="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
@@ -630,7 +630,7 @@ export default function App() {
           ) : (
             <button
               onClick={handleSignIn}
-              className="px-2.5 py-1 text-xs border border-primary text-primary hover:bg-primary hover:text-primary-foreground rounded transition cursor-pointer font-medium flex items-center gap-1"
+              className="min-h-9 min-w-9 px-2.5 py-1 text-xs border border-primary text-primary hover:bg-primary hover:text-primary-foreground rounded transition cursor-pointer font-medium flex items-center gap-1"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{novel.language === 'fa' ? 'ورود' : 'Sign In'}</span>
@@ -640,28 +640,28 @@ export default function App() {
       </header>
 
       {/* Mobile Tab Bar */}
-      <div className="flex lg:hidden border-b border-border bg-card px-2 py-1 justify-around text-xs">
+      <div className="flex w-full lg:hidden flex-wrap justify-center gap-1.5 border-b border-border bg-card px-2 py-2 sm:px-3 text-xs">
         <button
           onClick={() => setActiveTab('editor')}
-          className={`px-3 py-1 rounded ${activeTab === 'editor' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'editor' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'نوشتن' : 'Editor'}
         </button>
         <button
           onClick={() => setActiveTab('outline')}
-          className={`px-3 py-1 rounded ${activeTab === 'outline' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'outline' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'پیرنگ' : 'Outline'}
         </button>
         <button
           onClick={() => setActiveTab('hub')}
-          className={`px-3 py-1 rounded ${activeTab === 'hub' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'hub' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'جهان‌سازی' : 'World Hub'}
         </button>
         <button
           onClick={() => setActiveTab('research')}
-          className={`px-3 py-1 rounded ${activeTab === 'research' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
+          className={`min-h-9 flex-1 basis-[calc(50%-0.375rem)] sm:flex-none sm:basis-auto px-3 py-2 rounded ${activeTab === 'research' ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground'}`}
         >
           {novel.language === 'fa' ? 'پژوهش' : 'Research'}
         </button>
