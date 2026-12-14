@@ -39,17 +39,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       <div className="mx-auto mt-8 flex h-[142px] max-w-[360px] items-center justify-center overflow-hidden rounded-2xl border border-[#eaded4] bg-[#f7e8e7]">
         <div className="relative h-full w-full">
-          <div className="absolute -left-7 top-8 h-24 w-24 rounded-full bg-[#e8a4a9]/70" />
-          <div className="absolute left-[22%] top-0 h-full w-[18%] bg-[#f2bfc1]" />
-          <div className="absolute left-[42%] top-0 h-full w-[18%] bg-[#e98d98]" />
-          <div className="absolute right-[18%] top-0 h-full w-[18%] bg-[#f4c9c8]" />
-          <div className="absolute -right-7 bottom-7 h-24 w-24 rounded-full bg-[#e8a4a9]/70" />
-          <div className="absolute inset-0 flex items-center justify-center gap-1">
-            <span className="h-10 w-10 rounded-full bg-[#342b31]" />
-            <span className="h-0 w-0 border-y-[18px] border-y-transparent border-l-[22px] border-l-[#342b31]" />
-            <span className="h-0 w-0 border-y-[14px] border-y-transparent border-l-[17px] border-l-[#342b31]" />
-            <span className="h-0 w-0 border-y-[10px] border-y-transparent border-l-[12px] border-l-[#342b31]" />
-          </div>
+          <img src={`/geometric_pinkish_2.jpg`} />
         </div>
       </div>
 
